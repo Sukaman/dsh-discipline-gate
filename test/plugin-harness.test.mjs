@@ -9,6 +9,7 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const fixtureDir = path.join(here, '..', 'examples', 'discipline')
 const realRules = fs.readFileSync(path.join(fixtureDir, 'rules.json'), 'utf8')
 const realRoutes = fs.readFileSync(path.join(fixtureDir, 'skill-routes.json'), 'utf8')
+const realDocRoutes = fs.readFileSync(path.join(fixtureDir, 'doc-routes.json'), 'utf8')
 const realDefects = fs.readFileSync(path.join(fixtureDir, 'defects.md'), 'utf8')
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'discipline-gate-e2e-'))
 const ruleDir = path.join(tempRoot, 'discipline')
@@ -16,8 +17,10 @@ fs.mkdirSync(ruleDir, { recursive: true })
 const rules = JSON.parse(realRules.replace(/^\uFEFF/, ''))
 rules.defectFile = 'defects.md'
 rules.skillRoutesFile = 'skill-routes.json'
+rules.docRoutesFile = 'doc-routes.json'
 fs.writeFileSync(path.join(ruleDir, 'rules.json'), JSON.stringify(rules, null, 2), 'utf8')
 fs.writeFileSync(path.join(ruleDir, 'skill-routes.json'), realRoutes, 'utf8')
+fs.writeFileSync(path.join(ruleDir, 'doc-routes.json'), realDocRoutes, 'utf8')
 fs.writeFileSync(path.join(ruleDir, 'defects.md'), realDefects, 'utf8')
 
 let passed = 0
@@ -72,6 +75,11 @@ const agent = {
   steer(message) { steered.push(message) },
 }
 const signal = new AbortController().signal
+const allDocs = ['README.md', 'docs/backend.md', 'docs/frontend.md', 'docs/release.md']
+
+function simulateRead(filePath) {
+  onToolResult({ name: 'read', agent, arguments: { file_path: filePath } }, { isError: false })
+}
 
 async function askTurn(turn, text) {
   currentTurn = turn
@@ -104,9 +112,11 @@ try {
     assert.match(text, /^【纪律守门】先 discipline_preflight 再动手/)
     assert.match(text, /红线：R3 不重复造轮子（先查现成与复盘）；R1 子进程编码/)
     assert.match(text, /R8 多副本字节一致/)
+    assert.match(text, /先读：`README\.md`/)
+    assert.match(text, /reviewedDocs/)
     assert.match(text, /完成后 discipline_postflight 登记验证$/)
     assert.equal(text.includes('插件自动注入'), false)
-    assert.ok(text.length < 420, `notice too long: ${text.length}`)
+    assert.ok(text.length < 520, `notice too long: ${text.length}`)
     assert.doesNotMatch(text, /技能：/)
   })
 
@@ -129,7 +139,7 @@ try {
     assert.match(text, /技能：desktop-ui（点按钮\/操作 Windows 软件\/截图回读）/)
     assert.match(text, /先 skill\(\{name\}\) 读说明/)
     assert.match(text, /skill_skip\(skill, reason\)/)
-    assert.ok(text.length < 420, `notice too long: ${text.length}`)
+    assert.ok(text.length < 520, `notice too long: ${text.length}`)
   })
 
   await test('write is denied before preflight, read is allowed', async () => {
@@ -151,16 +161,44 @@ try {
       () => pf.execute({ task: '做功能', taskType: 'feature', existing: '无', verify: '跑测试' }, { agent, signal }),
       /existing/,
     )
+  })
+
+  await test('preflight blocks until required docs (base + subdomain routes) are actually read and listed', async () => {
+    const basePayload = {
+      task: '部署后端接口并同步副本',
+      taskType: 'ops',
+      existing: '已查缺陷记录 BUG-14/15/16/23，复用现有插件档，缺口只在文档校验',
+      verify: '跑 test/core.test.mjs 并读回写入文件',
+    }
+    await assert.rejects(
+      () => preflight({ ...basePayload, reviewedDocs: [] }, 10),
+      /必读文档尚未用 read 工具实际读过.*README\.md/,
+    )
+    simulateRead('README.md')
+    await assert.rejects(
+      () => preflight({ ...basePayload, reviewedDocs: ['README.md'] }, 10),
+      /docs\/backend\.md|docs\/release\.md/,
+    )
+    for (const d of allDocs) simulateRead(d)
+    await assert.rejects(
+      () => preflight({ ...basePayload, reviewedDocs: ['README.md'] }, 10),
+      /reviewedDocs 未列出/,
+    )
+  })
+
+  await test('preflight succeeds once required docs are read and declared', async () => {
     const receipt = await preflight({
       task: '修复编码乱码并同步两个站点副本',
       taskType: 'fix',
       existing: '已 grep 缺陷复盘 BUG-14/15/16，并查过官方消息构造实现，缺口只在守门逻辑本身',
       verify: '跑 test/core.test.mjs 并读回写入文件',
+      reviewedDocs: allDocs,
       turn: 10,
     }, 10)
     assert.match(receipt, /施工单已登记/)
     assert.match(receipt, /R1 子进程编码/)
     assert.match(receipt, /相关复盘/)
+    assert.match(receipt, /必读文档已读/)
   })
 
   await test('write is allowed after preflight when no skill candidates', async () => {
@@ -206,6 +244,7 @@ try {
       taskType: 'other',
       existing: '已查实时技能目录命中 desktop-ui，先读 skill 说明再操作，不重复造技能',
       verify: '读 skill 说明后按说明操作并截图回读',
+      reviewedDocs: allDocs,
       turn: 11,
     }, 11)
     assert.match(receipt, /候选技能：desktop-ui/)
@@ -230,6 +269,7 @@ try {
       taskType: 'data',
       existing: '已查技能目录命中 ego-browser；本次只写脚本不操作浏览器，准备记录跳过原因',
       verify: '跑脚本并核对输出文件',
+      reviewedDocs: allDocs,
       turn: 12,
     }, 12)
     const blocked = await denyOrAllow('write', 12)
@@ -267,7 +307,7 @@ try {
     assert.ok(fs.existsSync(auditPath))
     const events = fs.readFileSync(auditPath, 'utf8').trim().split('\n').map((line) => JSON.parse(line))
     const kinds = new Set(events.map((e) => e.event))
-    for (const kind of ['inject', 'inject-skip', 'inject-cooldown', 'blocked', 'preflight', 'allowed', 'stop-nag', 'postflight', 'skill-blocked', 'skill-loaded', 'skill-skip']) {
+    for (const kind of ['inject', 'inject-skip', 'inject-cooldown', 'blocked', 'preflight', 'preflight-blocked-docs', 'doc-read', 'allowed', 'stop-nag', 'postflight', 'skill-blocked', 'skill-loaded', 'skill-skip']) {
       assert.ok(kinds.has(kind), `missing audit event ${kind}; got ${[...kinds]}`)
     }
     const blockedBySkill = events.find((e) => e.event === 'skill-blocked')

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Discipline gate",
-    "description": "Per-turn discipline guard: injects the workspace red lines matched to each user turn, blocks write, shell, CUA and plugin-install tools until a preflight work order is recorded, and sends a turn back at closing when changes lack a passing postflight verification.",
+    "description": "Configurable process guardrails: hit-only workspace rules, known pitfalls, and skill hints; a preflight work order before edits and postflight verification before closing; document routes map each task to your own reference docs and preflight requires them to be actually read. Rules, triggers, and doc categories live in your workspace config — no personal environment is bundled.",
     "detail": "docs/DETAIL.md"
   }
 }

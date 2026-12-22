@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 1.3.0 — 2026-12-22
+
+- 新增 **文档路由**（`doc-routes.json`，`rules.json` 的 `docRoutesFile` 引用）：`baseDocs` 定义每次动作任务必读的入口文档，`routes` 按关键词把任务映射到各子领域文档（`id / title / keywords / docs`，路径相对工作区根）；短提示新增 `先读：… → 请把路径写进 reviewedDocs`。
+- `discipline_preflight` 新增必填 `reviewedDocs` 数组：同时校验申报列表与 `tools/result` 记录的真实 `read` 成功读取（会话级、按工作区相对路径匹配）；未读或未申报即拒绝并列明漏读/漏报；审计新增 `doc-read`、`preflight-blocked-docs`。
+- 全面通用化：README/locale/package/DETAIL 去掉个人工作区与特定项目假设；`examples/discipline/` 新增通用 `doc-routes.json`（后端/前端/发布占位示例）与 `README.md`。用户可以按自己的文档分类建立不同子领域，规则、技能触发词、文档路由与复盘全部由用户工作区配置。
+- 测试更新：core 20 项、harness 16 项全部通过（使用 `examples/discipline/` 通用 fixtures，不依赖个人工作区）。
+
 ## 1.2.0 — 2026-12-22
 
 - 把「不重复造轮子」显性化为 R3 红线：标题改为「不重复造轮子（先查现成与复盘）」，`must` 明写红线；每条主动动作提示都以 R3 开头，不再只在无具体命中时补；`discipline_preflight` 回执仍始终包含 R3。

@@ -5,15 +5,18 @@ import { fileURLToPath } from 'node:url'
 import {
   canCloseTurn,
   defaultRules,
+  docPathMatches,
   formatPreflightReceipt,
   formatTurnBrief,
   freshTurnState,
   hasActionIntent,
   invalidateForMutation,
   keywordMatches,
+  matchDocRoutes,
   matchDefects,
   matchRules,
   matchSkillCandidates,
+  normalizeReviewedDocs,
   parseDefects,
   recordPostflight,
   recordPreflight,
@@ -25,6 +28,7 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const fixtureDir = path.join(here, '..', 'examples', 'discipline')
 const rulesPath = path.join(fixtureDir, 'rules.json')
 const defectsPath = path.join(fixtureDir, 'defects.md')
+const docRoutesPath = path.join(fixtureDir, 'doc-routes.json')
 
 let passed = 0
 function test(name, fn) {
@@ -177,7 +181,28 @@ test('validatePreflightInput rejects empty shell answers', () => {
   assert.equal(validatePreflightInput({ task: '做一个导出', taskType: 'feature', existing: '查了一下', verify: '跑测试' }).ok, false)
   assert.equal(validatePreflightInput({ task: '做一个导出', taskType: 'feature', existing: '无', verify: '跑测试' }).ok, false)
   assert.equal(validatePreflightInput({ task: '做一个导出', taskType: 'weird', existing: '查过 pypinyin', verify: '跑测试' }).ok, false)
-  assert.equal(validatePreflightInput({ task: '做一个导出', taskType: 'feature', existing: '查过 pypinyin', verify: '跑测试' }).ok, true)
+  assert.equal(validatePreflightInput({ task: '做一个导出', taskType: 'feature', existing: '查过 pypinyin', verify: '跑测试', reviewedDocs: ['README.md'] }).ok, true)
+  assert.equal(validatePreflightInput({ task: '做一个导出', taskType: 'feature', existing: '查过 pypinyin', verify: '跑测试' }).ok, false)
+})
+
+test('doc routes add base docs and matched subdomain docs; reviewed docs normalize and match', () => {
+  const docRoutes = JSON.parse(fs.readFileSync(docRoutesPath, 'utf8').replace(/^\uFEFF/, ''))
+  const base = matchDocRoutes(docRoutes, '你好')
+  assert.deepEqual(base.docs, ['README.md'])
+  const hit = matchDocRoutes(docRoutes, '部署后端接口并更新页面组件')
+  assert.ok(hit.docs.includes('README.md'))
+  assert.ok(hit.docs.includes('docs/backend.md'))
+  assert.ok(hit.docs.includes('docs/frontend.md'))
+  assert.ok(hit.docs.includes('docs/release.md'))
+  assert.ok(hit.routes.some((r) => r.id === 'backend'))
+  assert.ok(hit.routes.some((r) => r.id === 'frontend'))
+  assert.ok(hit.routes.some((r) => r.id === 'release'))
+  assert.deepEqual(normalizeReviewedDocs(['README.md', ' docs/backend.md ']), ['README.md', 'docs/backend.md'])
+  assert.deepEqual(normalizeReviewedDocs('README.md, docs/release.md'), ['README.md', 'docs/release.md'])
+  assert.equal(normalizeReviewedDocs(undefined), null)
+  assert.equal(docPathMatches('C:\\ws\\docs\\backend.md', 'docs/backend.md'), true)
+  assert.equal(docPathMatches('backend.md', 'docs/backend.md'), true)
+  assert.equal(docPathMatches('docs/frontend.md', 'docs/backend.md'), false)
 })
 
 test('turn state machine requires preflight, invalidates on mutation, requires passing postflight', () => {
@@ -208,14 +233,15 @@ test('turn brief is compact, hit-only formatted and names the workflow', () => {
   const picked = [rules.find((r) => r.id === 'R1'), rules.find((r) => r.id === 'R3')]
   const matched = [{ defect: { title: '2026-12-07 · BUG-14：外文入库"说入库了但发布没变化"（GBK 编码崩在 ✓）', body: '' } }]
   const skills = [{ name: 'desktop-ui', why: '点按钮/操作 Windows 软件/截图回读' }]
-  const brief = formatTurnBrief({ rules: picked, defects: matched, skills, maxDefects: 2, maxSkills: 2 })
+  const brief = formatTurnBrief({ rules: picked, defects: matched, skills, documents: ['README.md', 'docs/backend.md'], maxDefects: 2, maxSkills: 2 })
   assert.match(brief, /^【纪律守门】先 discipline_preflight 再动手/)
   assert.match(brief, /红线：R1 子进程编码；R3 不重复造轮子（先查现成与复盘）/)
+  assert.match(brief, /先读：`README\.md`、`docs\/backend\.md`/)
   assert.match(brief, /技能：desktop-ui（点按钮\/操作 Windows 软件\/截图回读）/)
   assert.match(brief, /skill_skip\(skill, reason\)/)
   assert.match(brief, /复盘：BUG-14 /)
   assert.match(brief, /完成后 discipline_postflight 登记验证$/)
-  assert.ok(brief.length < 420, `brief too long: ${brief.length}`)
+  assert.ok(brief.length < 500, `brief too long: ${brief.length}`)
   assert.equal(brief.includes('插件自动注入'), false)
 })
 
@@ -228,6 +254,8 @@ test('preflight receipt stays detailed and names the workflow', () => {
     task: '导出页面',
     existing: '查过现成导出器，缺口在字段映射',
     verify: '跑 vitest + 打开页面看下载',
+    reviewedDocs: ['README.md'],
+    requiredDocs: ['README.md'],
     rules: picked,
     defects: matched,
     maxDefects: 2,

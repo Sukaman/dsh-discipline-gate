@@ -18,6 +18,7 @@ import {
   DEFAULT_GATE_TOOLS,
   canCloseTurn,
   defaultRules,
+  docPathMatches,
   extractText,
   formatPostflightReceipt,
   formatPreflightReceipt,
@@ -26,6 +27,7 @@ import {
   hasActionIntent,
   invalidateForMutation,
   matchDefects,
+  matchDocRoutes,
   matchSkillCandidates,
   matchRules,
   normalizeText,
@@ -119,6 +121,21 @@ function loadPack(ruleDir) {
       defects = []
     }
   }
+  let docRoutes = { baseDocs: [], routes: [] }
+  if (raw.docRoutesFile) {
+    try {
+      const docRoutesPath = path.resolve(ruleDir, raw.docRoutesFile)
+      if (fs.existsSync(docRoutesPath)) {
+        const loaded = JSON.parse(normalizeText(fs.readFileSync(docRoutesPath, 'utf8')))
+        docRoutes = {
+          baseDocs: Array.isArray(loaded.baseDocs) ? loaded.baseDocs : [],
+          routes: Array.isArray(loaded.routes) ? loaded.routes : [],
+        }
+      }
+    } catch {
+      // Optional doc-routes; broken file must not disable red-line gating.
+    }
+  }
   return {
     ruleDir,
     rulesPath,
@@ -126,6 +143,7 @@ function loadPack(ruleDir) {
     rules: Array.isArray(raw.rules) ? raw.rules : [],
     defects,
     skillRoutes,
+    docRoutes,
     gateTools: new Set(Array.isArray(raw.gateTools) && raw.gateTools.length > 0 ? raw.gateTools : DEFAULT_GATE_TOOLS),
   }
 }
@@ -154,6 +172,7 @@ export function apply(ctx, config) {
   const cfg = config ?? {}
   const states = new Map()
   const loadedSkills = new Map()
+  const readDocs = new Map()
   const briefMemory = new Map()
 
   function loadedSet(agentId) {
@@ -163,6 +182,35 @@ export function apply(ctx, config) {
       loadedSkills.set(agentId, set)
     }
     return set
+  }
+
+  function readSet(agentId) {
+    let set = readDocs.get(agentId)
+    if (!set) {
+      set = new Set()
+      readDocs.set(agentId, set)
+    }
+    return set
+  }
+
+  /** Record a successful `read` tool call as a workspace-relative doc path. */
+  function recordReadDoc(agent, filePath) {
+    const rawPath = String(filePath ?? '').trim()
+    if (!rawPath) return null
+    const cwd = cwdOf(agent)
+    const ruleDir = findRuleDir(cwd, cfg.rulesDir)
+    let root = cwd
+    if (ruleDir && path.basename(ruleDir) === 'discipline' && path.basename(path.dirname(ruleDir)) === '.dsh') {
+      root = path.resolve(ruleDir, '..', '..')
+    } else {
+      const discovered = findRuleDir(cwd, '')
+      if (discovered) root = path.resolve(discovered, '..', '..')
+    }
+    const abs = path.isAbsolute(rawPath) ? rawPath : path.resolve(cwd, rawPath)
+    let rel = path.relative(root, abs).replace(/\\/g, '/')
+    if (rel.startsWith('..')) rel = abs.replace(/\\/g, '/')
+    readSet(agent.id).add(rel.toLowerCase())
+    return rel
   }
 
   function skillsService() {
@@ -240,6 +288,7 @@ export function apply(ctx, config) {
       '纪律守门 · 开工施工单。每轮第一次写文件、改文件、打补丁、跑终端命令、用 CUA 或装插件之前必须先调用本工具登记施工单；未登记时这些工具会被拒绝。'
       + '任务类型 taskType: feature=新增功能, fix=修 bug, ops=配置/运维/安装, data=数据整理, doc=写作/文档, research=调研/问答, test=测试验证, other=其他。'
       + 'existing 必须写清现成方案与缺陷复盘的检索结论：搜了什么、用了哪个成熟库/原生能力/已有实现，或为什么现成不够必须自写。'
+      + 'reviewedDocs 必填数组：本轮已经用 read 工具实际读过的必读文档相对路径（例如 ["两大板块索引.md","交付纪律.md","缺陷复盘.md"]）；文档路由由 .dsh/discipline/doc-routes.json 按任务关键词决定，未实际读过的必读文档会导致登记被拒绝并列明缺哪份。'
       + 'verify 写清完成后的验证方式：跑什么命令、看什么结果。登记后工具会返回本轮命中的红线与相关复盘；请先把施工单压缩成 3–5 行给用户看，再开始改动。',
     parameters: {
       type: 'object',
@@ -248,8 +297,9 @@ export function apply(ctx, config) {
         taskType: { type: 'string', enum: TASK_TYPES, description: '本轮任务类型' },
         existing: { type: 'string', description: '现成方案/复盘检索结论：查了什么、采用了什么或为什么现成不够；不能只写“无/不适用”' },
         verify: { type: 'string', description: '完成后的验证方式：跑什么命令、看什么结果、覆盖哪些入口' },
+        reviewedDocs: { type: 'array', items: { type: 'string' }, description: '必填：本轮用 read 工具实际读过的文档相对路径（如 两大板块索引.md、交付纪律.md、缺陷复盘.md）；未命中文档路由时传 []' },
       },
-      required: ['task', 'taskType', 'existing', 'verify'],
+      required: ['task', 'taskType', 'existing', 'verify', 'reviewedDocs'],
       additionalProperties: false,
     },
     output: {
@@ -272,20 +322,44 @@ export function apply(ctx, config) {
         throw new Error(`discipline_preflight: 读取规则包失败：${error?.message ?? error}`)
       }
       const turn = turnOf(agent)
-      const matched = matchPack(pack, [value.task, value.taskType, value.existing, value.verify].join('\n'))
+      const routeText = [value.task, value.taskType, value.existing, value.verify].join('\n')
+      const docMatch = matchDocRoutes(pack.docRoutes, routeText)
+      const requiredDocs = docMatch.docs
+      const actualRead = readSet(agent.id)
+      const missingActual = requiredDocs.filter((d) => ![...actualRead].some((entry) => docPathMatches(entry, d)))
+      const missingDeclared = requiredDocs.filter((d) => !value.reviewedDocs.some((entry) => docPathMatches(entry, d)))
+      if (missingActual.length > 0 || missingDeclared.length > 0) {
+        const parts = []
+        if (missingActual.length > 0) parts.push(`以下必读文档尚未用 read 工具实际读过：${missingActual.join('、')}`)
+        if (missingDeclared.length > 0) parts.push(`reviewedDocs 未列出：${missingDeclared.join('、')}`)
+        appendAudit(ruleDir, {
+          event: 'preflight-blocked-docs',
+          sessionId: String(agent.id),
+          turn,
+          routes: docMatch.routes.map((r) => r.id),
+          missingActual,
+          missingDeclared,
+          reviewedDocs: value.reviewedDocs,
+        })
+        throw new Error(`discipline_preflight: ${parts.join('；')}。请先用 read 工具读这些文件，把相对路径写进 reviewedDocs 后再调用（命中路由：${docMatch.routes.map((r) => r.id).join(', ') || 'base'}）。`)
+      }
+      const matched = matchPack(pack, routeText)
       const state = stateFor(agent, turn)
-      recordPreflight(state, { ...value, rules: matched.rules.map((r) => r.id), defects: matched.defects.map((d) => d.defect.title) })
+      recordPreflight(state, { ...value, requiredDocs, rules: matched.rules.map((r) => r.id), defects: matched.defects.map((d) => d.defect.title) })
       const auditError = appendAudit(ruleDir, {
         event: 'preflight',
         sessionId: String(agent.id),
         turn,
         ...value,
+        requiredDocs,
+        docRoutes: docMatch.routes.map((r) => r.id),
         rules: matched.rules.map((r) => r.id),
         defects: matched.defects.map((d) => d.defect.title),
       })
       const receipt = formatPreflightReceipt({
         turn,
         ...value,
+        requiredDocs,
         rules: matched.rules,
         defects: matched.defects,
         maxDefects: matched.maxDefects,
@@ -428,7 +502,15 @@ export function apply(ctx, config) {
       let briefRules = specific.filter((r) => r.id !== 'R3').slice(0, maxRules)
       if (r3) briefRules = [r3, ...briefRules].slice(0, maxRules)
       const defects = matchDefects(pack.defects, taskText, pack.rules, { max: maxDefects })
-      const brief = formatTurnBrief({ rules: briefRules, defects, skills, maxDefects, maxSkills: pack.skillRoutes.maxSkillsPerTurn })
+      const docMatch = matchDocRoutes(pack.docRoutes, taskText)
+      const brief = formatTurnBrief({
+        rules: briefRules,
+        defects,
+        skills,
+        documents: docMatch.docs,
+        maxDefects,
+        maxSkills: pack.skillRoutes.maxSkillsPerTurn,
+      })
       const mem = briefMemory.get(agent.id)
       if (skills.length === 0 && mem && mem.sig === brief && turn > mem.turn && turn - mem.turn <= cooldown) {
         appendAudit(ruleDir, { event: 'inject-cooldown', sessionId: String(agent.id), turn, step })
@@ -443,6 +525,8 @@ export function apply(ctx, config) {
         rules: briefRules.map((r) => r.id),
         defects: defects.map((d) => d.defect.title),
         skills: skills.map((s) => s.name),
+        documents: docMatch.docs,
+        docRoutes: docMatch.routes.map((r) => r.id),
       })
       return { ...decision, messages: [...decision.messages, noticeMessage(brief, '纪律守门：本轮提示')] }
     } catch (error) {
@@ -493,7 +577,7 @@ export function apply(ctx, config) {
         kind: 'deny',
         reason:
           `【纪律守门】本轮（第 ${turn} 轮）还没有登记施工单，已拒绝 ${exec.name}。`
-          + `请先调用 ${PREFLIGHT_TOOL}，填写 task（本轮要达成什么）、taskType、existing（现成方案与缺陷复盘检索结论）、verify（验证方式）；登记并看完返回的红线/复盘后再执行。`,
+          + `请先调用 ${PREFLIGHT_TOOL}，填写 task（本轮要达成什么）、taskType、existing（现成方案与缺陷复盘检索结论）、verify（验证方式）、reviewedDocs（本轮用 read 实际读过的必读文档相对路径）；先读 pre-step 提示的必读文档（文档路由见 .dsh/discipline/doc-routes.json），登记并看完返回的红线/复盘后再执行。`,
         info: { name: 'discipline-gate', code: 'DISCIPLINE_PREFLIGHT_REQUIRED' },
       }
     } catch (error) {
@@ -505,12 +589,19 @@ export function apply(ctx, config) {
   // ------------------------------------------------- observe skill loading
   ctx.on('tools/result', (exec, result) => {
     try {
-      if (exec?.name !== 'skill' || result?.isError || !exec.agent) return
-      const name = String(exec.arguments?.name ?? '').trim()
-      if (!name) return
-      loadedSet(exec.agent.id).add(name)
-      const ruleDir = findRuleDir(cwdOf(exec.agent), cfg.rulesDir)
-      if (ruleDir) appendAudit(ruleDir, { event: 'skill-loaded', sessionId: String(exec.agent.id), skill: name })
+      if (result?.isError || !exec?.agent) return
+      if (exec.name === 'skill') {
+        const name = String(exec.arguments?.name ?? '').trim()
+        if (!name) return
+        loadedSet(exec.agent.id).add(name)
+        const ruleDir = findRuleDir(cwdOf(exec.agent), cfg.rulesDir)
+        if (ruleDir) appendAudit(ruleDir, { event: 'skill-loaded', sessionId: String(exec.agent.id), skill: name })
+      } else if (exec.name === 'read') {
+        const filePath = String(exec.arguments?.file_path ?? '').trim()
+        const recorded = recordReadDoc(exec.agent, filePath)
+        const ruleDir = findRuleDir(cwdOf(exec.agent), cfg.rulesDir)
+        if (ruleDir && recorded) appendAudit(ruleDir, { event: 'doc-read', sessionId: String(exec.agent.id), doc: recorded })
+      }
     } catch {}
   })
 
@@ -546,6 +637,7 @@ export function apply(ctx, config) {
   ctx.on('agent/disposed', ({ agent }) => {
     states.delete(agent.id)
     loadedSkills.delete(agent.id)
+    readDocs.delete(agent.id)
     briefMemory.delete(agent.id)
   })
 }
