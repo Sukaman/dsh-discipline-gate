@@ -287,6 +287,8 @@ export function apply(ctx, config) {
     description:
       '纪律守门 · 开工施工单。每轮第一次写文件、改文件、打补丁、跑终端命令、用 CUA 或装插件之前必须先调用本工具登记施工单；未登记时这些工具会被拒绝。'
       + '任务类型 taskType: feature=新增功能, fix=修 bug, ops=配置/运维/安装, data=数据整理, doc=写作/文档, research=调研/问答, test=测试验证, other=其他。'
+      + '所有任务必填 why（为什么现在做：具体现象/证据/不做后果，至少 8 字，禁止只写“优化一下/提升体验”）与 alternatives（更轻/现成/更小的替代及取舍：不做/现有工具/配置/最小修补/修根因，至少 8 字）。'
+      + 'feature / ops / other 或大改动（重构、迁移、换方案、批量、新模块等）另必填 value（解决谁的什么问题/预期收益，至少 8 字）、scope（最小交付范围与不做什么）、successCriteria（可验证的成功标准）、stopCondition（停止/回滚条件）。'
       + 'existing 必须写清现成方案与缺陷复盘的检索结论：搜了什么、用了哪个成熟库/原生能力/已有实现，或为什么现成不够必须自写。'
       + 'reviewedDocs 必填数组：本轮已经用 read 工具实际读过的必读文档相对路径（例如 ["两大板块索引.md","交付纪律.md","缺陷复盘.md"]）；文档路由由 .dsh/discipline/doc-routes.json 按任务关键词决定，未实际读过的必读文档会导致登记被拒绝并列明缺哪份。'
       + 'verify 写清完成后的验证方式：跑什么命令、看什么结果。登记后工具会返回本轮命中的红线与相关复盘；请先把施工单压缩成 3–5 行给用户看，再开始改动。',
@@ -295,11 +297,17 @@ export function apply(ctx, config) {
       properties: {
         task: { type: 'string', description: '一句话写清本轮要达成什么（不是“开始做”）' },
         taskType: { type: 'string', enum: TASK_TYPES, description: '本轮任务类型' },
+        why: { type: 'string', description: '必填：为什么现在做（具体现象/证据/不做后果，至少 8 字；禁止只写优化一下/提升体验）' },
+        alternatives: { type: 'string', description: '必填：更轻/现成/更小的替代及取舍（如不做/现有工具/配置/最小修补/修根因，至少 8 字）' },
         existing: { type: 'string', description: '现成方案/复盘检索结论：查了什么、采用了什么或为什么现成不够；不能只写“无/不适用”' },
+        value: { type: 'string', description: 'feature/ops/other 或大改动必填：解决谁的什么问题/预期收益（至少 8 字）' },
+        scope: { type: 'string', description: 'feature/ops/other 或大改动必填：最小交付范围与明确不做什么' },
+        successCriteria: { type: 'string', description: 'feature/ops/other 或大改动必填：可验证的成功标准' },
+        stopCondition: { type: 'string', description: 'feature/ops/other 或大改动必填：什么情况停止/回滚' },
         verify: { type: 'string', description: '完成后的验证方式：跑什么命令、看什么结果、覆盖哪些入口' },
         reviewedDocs: { type: 'array', items: { type: 'string' }, description: '必填：本轮用 read 工具实际读过的文档相对路径（如 两大板块索引.md、交付纪律.md、缺陷复盘.md）；未命中文档路由时传 []' },
       },
-      required: ['task', 'taskType', 'existing', 'verify', 'reviewedDocs'],
+      required: ['task', 'taskType', 'why', 'alternatives', 'existing', 'verify', 'reviewedDocs'],
       additionalProperties: false,
     },
     output: {
@@ -322,7 +330,7 @@ export function apply(ctx, config) {
         throw new Error(`discipline_preflight: 读取规则包失败：${error?.message ?? error}`)
       }
       const turn = turnOf(agent)
-      const routeText = [value.task, value.taskType, value.existing, value.verify].join('\n')
+      const routeText = [value.task, value.taskType, value.why, value.alternatives, value.existing, value.value, value.scope, value.successCriteria, value.stopCondition, value.verify].filter(Boolean).join('\n')
       const docMatch = matchDocRoutes(pack.docRoutes, routeText)
       const requiredDocs = docMatch.docs
       const actualRead = readSet(agent.id)
@@ -577,7 +585,7 @@ export function apply(ctx, config) {
         kind: 'deny',
         reason:
           `【纪律守门】本轮（第 ${turn} 轮）还没有登记施工单，已拒绝 ${exec.name}。`
-          + `请先调用 ${PREFLIGHT_TOOL}，填写 task（本轮要达成什么）、taskType、existing（现成方案与缺陷复盘检索结论）、verify（验证方式）、reviewedDocs（本轮用 read 实际读过的必读文档相对路径）；先读 pre-step 提示的必读文档（文档路由见 .dsh/discipline/doc-routes.json），登记并看完返回的红线/复盘后再执行。`,
+          + `请先调用 ${PREFLIGHT_TOOL}，填写 task、taskType、why（为什么现在做/具体证据）、alternatives（更轻/现成替代及取舍）、existing（现成方案与复盘检索结论）、verify（验证方式）、reviewedDocs（read 实际读过的必读文档）；新功能/大改另填 value/scope/successCriteria/stopCondition；先读 pre-step 提示的必读文档，登记并看完返回的红线/复盘后再执行。`,
         info: { name: 'discipline-gate', code: 'DISCIPLINE_PREFLIGHT_REQUIRED' },
       }
     } catch (error) {

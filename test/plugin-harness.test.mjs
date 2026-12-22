@@ -112,11 +112,12 @@ try {
     assert.match(text, /^【纪律守门】先 discipline_preflight 再动手/)
     assert.match(text, /红线：R3 不重复造轮子（先查现成与复盘）；R1 子进程编码/)
     assert.match(text, /R8 多副本字节一致/)
+    assert.match(text, /必填 why\/alternatives/)
     assert.match(text, /先读：`README\.md`/)
     assert.match(text, /reviewedDocs/)
     assert.match(text, /完成后 discipline_postflight 登记验证$/)
     assert.equal(text.includes('插件自动注入'), false)
-    assert.ok(text.length < 520, `notice too long: ${text.length}`)
+    assert.ok(text.length < 650, `notice too long: ${text.length}`)
     assert.doesNotMatch(text, /技能：/)
   })
 
@@ -139,7 +140,7 @@ try {
     assert.match(text, /技能：desktop-ui（点按钮\/操作 Windows 软件\/截图回读）/)
     assert.match(text, /先 skill\(\{name\}\) 读说明/)
     assert.match(text, /skill_skip\(skill, reason\)/)
-    assert.ok(text.length < 520, `notice too long: ${text.length}`)
+    assert.ok(text.length < 650, `notice too long: ${text.length}`)
   })
 
   await test('write is denied before preflight, read is allowed', async () => {
@@ -158,8 +159,16 @@ try {
   await test('preflight rejects an empty shell answer and records a real one', async () => {
     const pf = tools.get('discipline_preflight')
     await assert.rejects(
-      () => pf.execute({ task: '做功能', taskType: 'feature', existing: '无', verify: '跑测试' }, { agent, signal }),
+      () => pf.execute({ task: '做功能', taskType: 'feature', why: '用户反馈导出结果缺失，手工补录很费时间', alternatives: '先查现成导出器和配置，缺口在字段映射', existing: '无', verify: '跑测试' }, { agent, signal }),
       /existing/,
+    )
+    await assert.rejects(
+      () => pf.execute({ task: '做功能', taskType: 'feature', alternatives: '先查现成导出器和配置', existing: '查过现成导出器，缺口在字段映射', verify: '跑测试' }, { agent, signal }),
+      /why/,
+    )
+    await assert.rejects(
+      () => pf.execute({ task: '做功能', taskType: 'feature', why: '用户反馈导出结果缺失，手工补录很费时间', existing: '查过现成导出器，缺口在字段映射', verify: '跑测试' }, { agent, signal }),
+      /alternatives/,
     )
   })
 
@@ -167,7 +176,13 @@ try {
     const basePayload = {
       task: '部署后端接口并同步副本',
       taskType: 'ops',
+      why: '发布后新后端接口 404，用户无法读取导出的数据',
+      alternatives: '先查现有配置和网关规则；只改路由配置最小修补，不重构服务',
       existing: '已查缺陷记录 BUG-14/15/16/23，复用现有插件档，缺口只在文档校验',
+      value: '恢复后端接口可用，保证导出数据能正常读取',
+      scope: '只调整接口路由与部署配置，不改数据库和前端代码',
+      successCriteria: '接口返回 200 且测试用例通过',
+      stopCondition: '两小时内无法恢复就回滚到上一版本',
       verify: '跑 test/core.test.mjs 并读回写入文件',
     }
     await assert.rejects(
@@ -190,6 +205,8 @@ try {
     const receipt = await preflight({
       task: '修复编码乱码并同步两个站点副本',
       taskType: 'fix',
+      why: 'GBK 控制台打印导致同步后副本乱码，页面显示异常',
+      alternatives: '用官方编码环境变量修根因，不新增临时脚本或重构',
       existing: '已 grep 缺陷复盘 BUG-14/15/16，并查过官方消息构造实现，缺口只在守门逻辑本身',
       verify: '跑 test/core.test.mjs 并读回写入文件',
       reviewedDocs: allDocs,
@@ -242,7 +259,13 @@ try {
     const receipt = await preflight({
       task: '操作 Windows 软件点按钮',
       taskType: 'other',
+      why: '用户需要点按钮并截图回读，确认软件界面设置已经生效',
+      alternatives: '优先用软件自带配置或快捷键；无可用接口才用桌面 UI',
       existing: '已查实时技能目录命中 desktop-ui，先读 skill 说明再操作，不重复造技能',
+      value: '确认 Windows 软件界面设置生效并提供截图证据',
+      scope: '只操作当前窗口并截图，不改系统注册表或其他软件',
+      successCriteria: '按钮点击后目标界面变化，截图能读到预期结果',
+      stopCondition: '两次尝试仍找不到目标按钮就停止并回报',
       verify: '读 skill 说明后按说明操作并截图回读',
       reviewedDocs: allDocs,
       turn: 11,
@@ -267,6 +290,8 @@ try {
     await preflight({
       task: '写脚本抓取网站数据',
       taskType: 'data',
+      why: '需要把网站返回的数据落盘核对，手工复制容易遗漏字段',
+      alternatives: '先看是否有现成导出或 API；没有才写最小抓取脚本',
       existing: '已查技能目录命中 ego-browser；本次只写脚本不操作浏览器，准备记录跳过原因',
       verify: '跑脚本并核对输出文件',
       reviewedDocs: allDocs,

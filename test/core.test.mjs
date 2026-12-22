@@ -16,6 +16,7 @@ import {
   matchDefects,
   matchRules,
   matchSkillCandidates,
+  needsDeepReview,
   normalizeReviewedDocs,
   parseDefects,
   recordPostflight,
@@ -175,14 +176,37 @@ test('unresolvedSkills filters loaded and skipped candidates', () => {
 })
 
 test('validatePreflightInput rejects empty shell answers', () => {
-  assert.equal(validatePreflightInput({ task: '做', taskType: 'feature', existing: '查过了', verify: '跑测试' }).ok, false)
-  assert.equal(validatePreflightInput({ task: '做一个导出', taskType: 'feature', existing: '查过了', verify: '跑测试' }).ok, false)
-  assert.equal(validatePreflightInput({ task: '做一个导出', taskType: 'feature', existing: '不适用', verify: '跑测试' }).ok, false)
-  assert.equal(validatePreflightInput({ task: '做一个导出', taskType: 'feature', existing: '查了一下', verify: '跑测试' }).ok, false)
-  assert.equal(validatePreflightInput({ task: '做一个导出', taskType: 'feature', existing: '无', verify: '跑测试' }).ok, false)
-  assert.equal(validatePreflightInput({ task: '做一个导出', taskType: 'weird', existing: '查过 pypinyin', verify: '跑测试' }).ok, false)
-  assert.equal(validatePreflightInput({ task: '做一个导出', taskType: 'feature', existing: '查过 pypinyin', verify: '跑测试', reviewedDocs: ['README.md'] }).ok, true)
-  assert.equal(validatePreflightInput({ task: '做一个导出', taskType: 'feature', existing: '查过 pypinyin', verify: '跑测试' }).ok, false)
+  const why = '导出页用户反馈无法留档，缺导出会重复手工整理'
+  const alternatives = '先评估现有导出器和配置方案；现成导出器缺字段映射，才做最小补丁'
+  const deep = {
+    value: '教师需要把评定导出存档，减少重复整理',
+    scope: '只做导出页与字段映射，不改账号和其他后台',
+    successCriteria: '点击导出生成 docx 且内容与页面一致',
+    stopCondition: '两天内不能稳定导出就停止并回退',
+  }
+  const base = { task: '做一个导出', taskType: 'feature', why, alternatives, existing: '查过现成导出器，缺口只在字段映射', verify: '跑测试', reviewedDocs: ['README.md'], ...deep }
+  assert.equal(validatePreflightInput(base).ok, true)
+  assert.equal(validatePreflightInput({ ...base, why: '' }).ok, false)
+  assert.equal(validatePreflightInput({ ...base, why: '优化一下' }).ok, false)
+  assert.equal(validatePreflightInput({ ...base, alternatives: '无' }).ok, false)
+  assert.equal(validatePreflightInput({ ...base, task: '做', existing: '查过了' }).ok, false)
+  assert.equal(validatePreflightInput({ ...base, existing: '不适用' }).ok, false)
+  assert.equal(validatePreflightInput({ ...base, existing: '查了一下' }).ok, false)
+  assert.equal(validatePreflightInput({ ...base, existing: '无' }).ok, false)
+  assert.equal(validatePreflightInput({ ...base, taskType: 'weird' }).ok, false)
+  assert.equal(validatePreflightInput({ ...base, taskType: 'feature', value: '', scope: '', successCriteria: '', stopCondition: '' }).ok, false)
+  const smallFix = { task: '修正文案错字', taskType: 'fix', why: '页面按钮把确定误写成確定了，用户反馈看不懂', alternatives: '只改这一个错字即可，无需新增脚本或重构', existing: '查过文案文件只需替换一处，不引入新工具', verify: '打开页面确认文案正确', reviewedDocs: [] }
+  assert.equal(validatePreflightInput(smallFix).ok, true)
+  assert.equal(validatePreflightInput({ ...smallFix, task: '重构导出模块并修正文案' }).ok, false)
+})
+
+test('needsDeepReview matches task types and large-change keywords', () => {
+  assert.equal(needsDeepReview({ task: '修一个错字', taskType: 'fix' }), false)
+  assert.equal(needsDeepReview({ task: '整理文档', taskType: 'doc' }), false)
+  assert.equal(needsDeepReview({ task: '新增导出', taskType: 'feature' }), true)
+  assert.equal(needsDeepReview({ task: '改配置', taskType: 'ops' }), true)
+  assert.equal(needsDeepReview({ task: '其他任务', taskType: 'other' }), true)
+  assert.equal(needsDeepReview({ task: '重构导出模块', taskType: 'fix' }), true)
 })
 
 test('doc routes add base docs and matched subdomain docs; reviewed docs normalize and match', () => {
@@ -235,13 +259,15 @@ test('turn brief is compact, hit-only formatted and names the workflow', () => {
   const skills = [{ name: 'desktop-ui', why: '点按钮/操作 Windows 软件/截图回读' }]
   const brief = formatTurnBrief({ rules: picked, defects: matched, skills, documents: ['README.md', 'docs/backend.md'], maxDefects: 2, maxSkills: 2 })
   assert.match(brief, /^【纪律守门】先 discipline_preflight 再动手/)
+  assert.match(brief, /必填 why\/alternatives/)
+  assert.match(brief, /新功能\/大改另填 value\/scope\/successCriteria\/stopCondition/)
   assert.match(brief, /红线：R1 子进程编码；R3 不重复造轮子（先查现成与复盘）/)
   assert.match(brief, /先读：`README\.md`、`docs\/backend\.md`/)
   assert.match(brief, /技能：desktop-ui（点按钮\/操作 Windows 软件\/截图回读）/)
   assert.match(brief, /skill_skip\(skill, reason\)/)
   assert.match(brief, /复盘：BUG-14 /)
   assert.match(brief, /完成后 discipline_postflight 登记验证$/)
-  assert.ok(brief.length < 500, `brief too long: ${brief.length}`)
+  assert.ok(brief.length < 650, `brief too long: ${brief.length}`)
   assert.equal(brief.includes('插件自动注入'), false)
 })
 
@@ -252,6 +278,12 @@ test('preflight receipt stays detailed and names the workflow', () => {
     turn: 3,
     taskType: 'feature',
     task: '导出页面',
+    why: '教师无法把评定导出留档，手工整理重复',
+    alternatives: '先看现有导出器和配置方案；缺字段映射才写最小补丁',
+    value: '教师需要导出留档，减少重复整理',
+    scope: '只做导出页与字段映射，不改其他后台',
+    successCriteria: '导出 docx 内容与页面一致',
+    stopCondition: '两天内不能稳定导出就停止回退',
     existing: '查过现成导出器，缺口在字段映射',
     verify: '跑 vitest + 打开页面看下载',
     reviewedDocs: ['README.md'],
@@ -261,6 +293,9 @@ test('preflight receipt stays detailed and names the workflow', () => {
     maxDefects: 2,
   })
   assert.match(receipt, /施工单已登记/)
+  assert.match(receipt, /为什么做：教师无法把评定导出留档/)
+  assert.match(receipt, /更轻\/替代：先看现有导出器/)
+  assert.match(receipt, /成功标准：导出 docx/)
   assert.match(receipt, /本轮命中红线/)
 })
 

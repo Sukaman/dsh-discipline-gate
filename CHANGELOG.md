@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 1.4.0 — 2026-12-22
+
+- `discipline_preflight` 新增**意义/替代硬评估**：所有任务必填 `why`（为什么现在做：现象/证据/不做后果，至少 8 字，拒绝“优化一下/提升体验”等空话）与 `alternatives`（更轻/现成/更小替代及取舍，拒绝“无/没想过/直接做”等）。
+- `feature / ops / other` 或大改动（task 命中重构、迁移、换方案、批量、跨模块、新模块/新插件/新工具、改版等）另必填 `value`（解决谁的什么问题/预期收益）、`scope`（最小范围与不做什么）、`successCriteria`（可验证成功标准）、`stopCondition`（停止/回滚条件）；常规小修只需 why + alternatives。
+- 回执与审计新增上述字段的展示；pre-step 开工令头部与工具说明/拦截提示同步提醒；`reviewedDocs`、文档路由、技能门禁全部保留。
+- 同步更新 README、docs/DETAIL、locale（中/英）与通用 examples 说明；测试更新：core 21 项、harness 16 项全部通过（workspace 与发布副本一致）。
+
 ## 1.3.0 — 2026-12-22
 
 - 新增 **文档路由**（`doc-routes.json`，`rules.json` 的 `docRoutesFile` 引用）：`baseDocs` 定义每次动作任务必读的入口文档，`routes` 按关键词把任务映射到各子领域文档（`id / title / keywords / docs`，路径相对工作区根）；短提示新增 `先读：… → 请把路径写进 reviewedDocs`。

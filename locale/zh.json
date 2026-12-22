@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "纪律守门",
-    "description": "可配置的流程守卫：只在命中时注入工作区规则、已知问题与技能提示；改动前必须登记施工单，收尾前必须登记验证；按你自己的文档分类配置 doc-routes，登记前校验必读文档是否用 read 实际读过。规则、触发词与文档分类全部来自工作区配置，不绑定任何个人环境。",
+    "description": "可配置的流程守卫：所有动作登记前先答 why（为什么现在做/证据）与 alternatives（更轻/现成/更小替代及取舍），feature/ops/other 或大改动另填 value、scope、successCriteria、stopCondition；只在命中时注入规则、已知问题与技能提示，改动前登记施工单，收尾前登记验证，并按你的文档分类用 doc-routes 校验必读文档是否用 read 实际读过。规则、触发词与文档分类全部来自工作区配置。",
     "detail": "docs/DETAIL.md"
   }
 }

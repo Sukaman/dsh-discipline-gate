@@ -9,7 +9,7 @@
 只把规范写进 `AGENTS.md` 或团队文档，模型仍可能忘记、上下文压缩后丢失，或者为了省事跳过“先查现成方案/先读文档”。本插件把四件事做成硬流程：
 
 1. **有信号才提示**：每轮先看用户输入，只有存在动作意图或命中具体规则时才注入 3–5 行短提示；纯问答零注入。完全相同的“仅规则”提示在冷却轮数内不重复。
-2. **动手前必须有施工单**：写入、编辑、补丁、终端、CUA、装插件等工具，在本轮没有调用 `discipline_preflight` 前会被拒绝。`existing` 至少 8 个字，必须写清“查过什么、用了哪个现成或为什么现成不够”。
+2. **动手前必须有施工单，先过意义/替代两问**：写入、编辑、补丁、终端、CUA、装插件等工具，在本轮没有调用 `discipline_preflight` 前会被拒绝。所有任务都要填 `why`（为什么现在做：具体现象/证据/不做后果，至少 8 字，禁止只写“优化一下/提升体验”）与 `alternatives`（更轻/现成/更小的替代及取舍，如不做/现有工具/配置/最小修补/修根因，至少 8 字）；`existing` 至少 8 个字，必须写清“查过什么、用了哪个现成或为什么现成不够”。`feature / ops / other` 或大改动（重构、迁移、换方案、批量、新模块等）另必填 `value`（解决谁的什么问题/预期收益）、`scope`（最小范围与不做什么）、`successCriteria`（成功标准）、`stopCondition`（停止/回滚条件）。常规小修只需 why + alternatives，不被迫写长篇立项。
 3. **按任务先读你的文档（doc-routes）**：在 `doc-routes.json` 里用 `baseDocs` 定义每次必读的入口，用 `routes` 按关键词（`id` / `title` / `keywords` / `docs`）把不同工作映射到不同子文档。命中后短提示会带上 `先读：…`；`discipline_preflight` 的必填 `reviewedDocs` 必须同时满足“已用 `read` 工具实际读过”和“已列在数组里”，否则拒绝登记并列出缺哪份。
 4. **收尾前必须有验证证据**：本轮发生过改动类调用后，收尾前必须调用 `discipline_postflight` 登记实际跑过的验证命令和结果；没有记录或 `passed=false` 会被退回（默认最多 2 次）。
 
@@ -102,7 +102,7 @@ cp examples/discipline/defects.md        <your-workspace>/.dsh/discipline/
 
 | 工具 | 参数 | 作用 |
 |---|---|---|
-| `discipline_preflight` | `task`、`taskType`、`existing`、`verify`、`reviewedDocs` | 登记本轮施工单；`reviewedDocs` 必须列本轮用 `read` 实际读过的必读文档相对路径（数组，未命中文档路由时传 `[]`）。登记成功返回命中的规则、相关复盘与待处理技能候选 |
+| `discipline_preflight` | `task`、`taskType`、`why`、`alternatives`、`existing`、`verify`、`reviewedDocs`；`feature/ops/other` 或大改动另填 `value`、`scope`、`successCriteria`、`stopCondition` | 登记本轮施工单；`why`/`alternatives` 所有任务必填；`reviewedDocs` 必须列本轮用 `read` 实际读过的必读文档相对路径（数组，未命中文档路由时传 `[]`）。登记成功返回命中的规则、相关复盘与待处理技能候选 |
 | `discipline_postflight` | `passed`、`checks` | 收尾前登记验证证据；`checks` 写实际命令与结果 |
 | `skill_skip` | `skill`、`reason` | 命中技能但确认不适用时记录跳过原因，本轮即可继续改动 |
 

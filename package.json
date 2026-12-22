@@ -1,6 +1,6 @@
 {
   "name": "dsh-discipline-gate",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
   "description": "Configurable process guardrails for DeepSeek Harness: hit-only rule, pitfall, and skill notices; preflight work orders before edits; postflight verification at turn close; and user-defined document routes that require actually reading the right reference docs.",

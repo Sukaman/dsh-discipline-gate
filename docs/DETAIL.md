@@ -16,8 +16,10 @@
   - 命中时在短提示里写“技能名（短因）→ 先 `skill({name})` 读说明；不适用调 `skill_skip(skill, reason)`”。不预加载技能正文。
   - 改动类工具被放行前，如果本轮有命中但未处理的技能，`tools/pre-execute` 会拒绝并提示先加载或跳过（`DISCIPLINE_SKILL_UNREAD`）；`skill` 成功加载经 `tools/result` 记录；`skill_skip` 记录本轮跳过。技能工具本身不可用时自动不拦。
 - **开工前拦截**：`write`、`edit`、`apply_patch`、`pwsh`、`bash`、`cua_run_code`、`plugin_manager` 在本轮没有登记过施工单时直接被拒绝，返回提示让模型先调用 `discipline_preflight`。只读工具不受影响。
-- **施工单**：`discipline_preflight(task, taskType, existing, verify, reviewedDocs)`。
+- **动工前意义 / 替代评估**：所有任务登记前都必须回答两问——`why`（为什么现在做：具体现象/证据/不做后果，至少 8 字，拒绝“优化一下/提升体验”等空话）与 `alternatives`（更轻/现成/更小的替代及取舍，如不做/现有工具/配置/最小修补/修根因，至少 8 字）。`feature / ops / other`，或 `task` 命中大改动关键词（重构、架构、换方案、迁移、重写、批量、跨模块、新模块/新插件/新功能/新工具、改版等）时，再必填 `value`（解决谁的什么问题/预期收益）、`scope`（最小交付范围与不做什么）、`successCriteria`（可验证成功标准）、`stopCondition`（停止/回滚条件）。常规小修（如只改一个错字、单行文案）只需 why + alternatives，不被迫写长篇立项。插件能强制字段存在、长度与非空话，但判断不了内容是否真实或有价值。
+- **施工单**：`discipline_preflight(task, taskType, why, alternatives, existing, verify, reviewedDocs)`；新功能/大改动另填 `value`、`scope`、`successCriteria`、`stopCondition`。
   - `existing` 至少 8 个字，必须写清现成方案与已知坑的检索结论（查了什么、用了哪个现成或为什么现成不够）；只写“查过了 / 查了一下 / 无 / 不适用 / 自己写 / 自研”会被拒绝。
+  - `why` 与 `alternatives` 必填，校验见上；空话、单字“无/没有”会被拒绝。回执会展示为什么做、更轻替代，以及（如适用）价值、范围、成功标准与停止条件。
   - `reviewedDocs` 必填字符串数组：本轮用 `read` 工具实际读过的必读文档相对路径；文档路由按任务文本（task/taskType/existing/verify）匹配，必读文档必须既实际读过又列在这里。
   - 登记成功后返回命中规则（含“必须/验收”）、相关复盘、待处理技能候选，并要求模型先把施工单压缩成 3–5 行展示给用户。
 - **收尾验证**：本轮只要发生过一次被放行的改动类调用，`discipline_postflight(passed, checks)` 必须在收尾前登记一次；`checks` 写实际跑过的命令和结果。
@@ -29,7 +31,7 @@
 
 | 工具 | 参数 | 说明 |
 |---|---|---|
-| `discipline_preflight` | `task`、`taskType`、`existing`、`verify`、`reviewedDocs` | 登记本轮施工单；`reviewedDocs` 必须与实际 `read` 记录一致。`taskType` 取 `feature / fix / ops / data / doc / research / test / other` |
+| `discipline_preflight` | `task`、`taskType`、`why`、`alternatives`、`existing`、`verify`、`reviewedDocs`；`feature/ops/other` 或大改动另填 `value`、`scope`、`successCriteria`、`stopCondition` | 登记本轮施工单；`reviewedDocs` 必须与实际 `read` 记录一致；`why`/`alternatives` 所有任务必填。`taskType` 取 `feature / fix / ops / data / doc / research / test / other` |
 | `discipline_postflight` | `passed`、`checks` | 登记本轮验证结果。`checks` 不少于 6 个字，写实际命令/输出/状态 |
 | `skill_skip` | `skill`、`reason` | 命中技能但确认不适用时记录跳过，`reason` 不少于 4 个字；本轮改动类工具随即可继续 |
 
@@ -62,6 +64,7 @@
 - 回合状态、会话内已加载技能表与已读文档集合保存在插件进程内存里；插件重载或 Host 重启后，进行中的回合会当作新状态处理，技能表与已读记录清空（技能正文/文档内容本身仍在会话历史里）。
 - 插件只能强制“施工单、文档实际读取与验证记录存在且非空”，判断不了检索是否真的读懂源码或验证结果是否属实；施工单与 `checks` 都落审计日志并展示给用户，供抽查。
 - 规则匹配是关键词 + 得分阈值 + 标题短语的轻量匹配，可能漏掉换了说法的同类问题；技能触发词与文档关键词是人工维护的别名表，新技能/新子领域需要补关键词才会被主动提示。
+- “大改动”判定是任务文本关键词（重构/迁移/批量/新模块等）+ taskType 的启发式；可能误判或漏判，可在设计自己的 taskType 用法时留意。意义/替代字段是结构化提问，不替代用户的最终取舍。
 - 不读取、不依赖模型的私有思考链：技能路由、文档路由与规则提示只基于用户本轮输入、实时技能目录、工作区文档配置与工具调用事件。
 
 ## 卸载与回滚

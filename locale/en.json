@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Discipline gate",
-    "description": "Configurable process guardrails: hit-only workspace rules, known pitfalls, and skill hints; a preflight work order before edits and postflight verification before closing; document routes map each task to your own reference docs and preflight requires them to be actually read. Rules, triggers, and doc categories live in your workspace config — no personal environment is bundled.",
+    "description": "Configurable process guardrails: every preflight must state why (why now / evidence) and alternatives (lighter, existing, or smaller options and trade-offs); feature/ops/other or large changes also require value, scope, successCriteria and stopCondition; hit-only rule, pitfall and skill notices; preflight before edits, postflight verification, and doc-routes that require actually reading your own reference docs. All rules, triggers, and doc categories come from workspace config.",
     "detail": "docs/DETAIL.md"
   }
 }
