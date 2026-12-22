@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "纪律守门",
+    "description": "每轮对话的纪律守卫：按本轮任务自动注入命中的工作区红线与相关复盘；写入、终端、CUA、插件安装前必须先登记施工单；改动后没有验证通过的 postflight 记录会在收尾时退回。规则内容只读工作区的 .dsh/discipline/rules.json，不另存副本。",
+    "detail": "docs/DETAIL.md"
+  }
+}

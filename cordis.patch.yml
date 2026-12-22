@@ -1,0 +1,6 @@
+- insert:
+    - id: discipline-gate
+      name: dsh-discipline-gate
+      config:
+        rulesDir: ''
+        maxStopNags: 2

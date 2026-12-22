@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Discipline gate",
+    "description": "Per-turn discipline guard: injects the workspace red lines matched to each user turn, blocks write, shell, CUA and plugin-install tools until a preflight work order is recorded, and sends a turn back at closing when changes lack a passing postflight verification.",
+    "detail": "docs/DETAIL.md"
+  }
+}
