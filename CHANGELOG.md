@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 1.4.1 — 2026-12-22
+
+- README 新增「让你的 Agent 安装（一句话）」：给出一段可直接复制给 DSH Agent 的安装指令（git clone → `plugin_manager install_bundle` 本地目录 → 确认 `application: applied` → 复制 examples 规则包）；明确 Agent 侧工具是 `plugin_manager`、target 为本地绝对路径；市场收录后可用 Plugins → Discover 或 `/find-plugin`。仅文档改动，代码与工具语义不变。
+
 ## 1.4.0 — 2026-12-22
 
 - `discipline_preflight` 新增**意义/替代硬评估**：所有任务必填 `why`（为什么现在做：现象/证据/不做后果，至少 8 字，拒绝“优化一下/提升体验”等空话）与 `alternatives`（更轻/现成/更小替代及取舍，拒绝“无/没想过/直接做”等）。

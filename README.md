@@ -63,7 +63,17 @@
 - 候选既未加载也未跳过时，改动类工具会被门禁拒绝（`DISCIPLINE_SKILL_UNREAD`），避免“看到技能目录却跳过说明直接写”；
 - 技能注册表、发现与正文加载由 DSH 自带机制负责，本插件不复制技能正文，也不读取模型私有思考链。
 
-## 安装
+## 让你的 Agent 安装（一句话）
+
+把下面这句发给你的 DSH Agent 即可，它会自己克隆仓库、安装并启用：
+
+> 请帮我安装 `dsh-discipline-gate` 插件：从 `https://github.com/Sukaman/dsh-discipline-gate.git` 克隆到本地，用 `plugin_manager` 的 `install_bundle` 安装这个目录（target 用克隆后的绝对路径），读返回结果确认 `application` 为 `applied` 且 Plugins 列表里 `include:discipline-gate` 为 enabled；然后把仓库 `examples/discipline/` 下的 `rules.json`、`skill-routes.json`、`doc-routes.json`、`defects.md` 复制到我工作区的 `.dsh/discipline/`。如果 `application` 不是 `applied`，按返回的 `nextStep` 处理并告诉我，不要声称已装好。
+
+Agent 侧的安装工具就是 `plugin_manager`（`install_bundle` / `set_plugin` / `list_plugins`），target 是**本地目录绝对路径**——它不是从 URL 直接装，所以 Agent 先 `git clone` 再安装。在 DSH 的 Plugins 页面点「添加本地插件目录」是同一件事的手工版。
+
+另一种更省事的方式：等插件被 [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) 收录后（PR #25402 已提交，仓库满 1 天过门禁后合并），在 DSH 的 **Plugins → Discover（插件市场）** 搜索 `dsh-discipline-gate` 一键安装，或在聊天里用 `/find-plugin dsh-discipline-gate` 让模型从目录里挑出并给出安装命令。收录前用上面那句话。
+
+## 安装（手工）
 
 需要 DSH `0.3.0-rc.4`（或兼容版本）、Node.js 18+（CI 覆盖 20/22）。把本仓库克隆到本地后：
 
