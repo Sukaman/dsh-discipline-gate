@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "description": "文档路由示例：按团队自己的文档分类定义子领域，路径相对工作区根。baseDocs 每次动作任务都必读；routes 命中任一 keywords 即要求其 docs 全部用 read 工具实际读过并写进 discipline_preflight 的 reviewedDocs。请把示例路径换成你工作区里真实存在的文档。",
+  "baseDocs": ["README.md"],
+  "routes": [
+    {
+      "id": "backend",
+      "title": "后端 / API",
+      "keywords": ["后端", "api", "接口", "数据库", "server", "sql"],
+      "docs": ["docs/backend.md"]
+    },
+    {
+      "id": "frontend",
+      "title": "前端 / 页面",
+      "keywords": ["前端", "页面", "组件", "css", "ui", "交互"],
+      "docs": ["docs/frontend.md"]
+    },
+    {
+      "id": "release",
+      "title": "发布 / 运维",
+      "keywords": ["发布", "部署", "上线", "运维", "回滚", "release"],
+      "docs": ["docs/release.md"]
+    }
+  ]
+}
