@@ -2,7 +2,7 @@
 
 The plugin only reads level-2 headings as entries. Add one `##` heading per incident with a short symptom and root cause.
 
-## 2026-12-07 · BUG-14：入库后发布没有变化（GBK 编码崩在 ✓ 打印）
+## 2026-12-07 · BUG-01：入库后发布没有变化（GBK 编码崩在 ✓ 打印）
 
 现象：入库流程说明已写入，但发布的页面没有变化。
 根因（为什么会）：子 Python 进程在 GBK 控制台打印 ✓ 时抛 UnicodeEncodeError，构建阶段退出，数据层成功但产物没有生成。
@@ -10,7 +10,7 @@ The plugin only reads level-2 headings as entries. Add one `##` heading per inci
 防复发：任何 subprocess/Popen 调用必须显式设置 UTF-8 子进程环境。
 归类：容易复发（已升级规则 R1）。
 
-## 2026-12-07 · BUG-15：入库图书报“构建失败”（GBK 编码第三次复发）
+## 2026-12-07 · BUG-02：入库图书报“构建失败”（GBK 编码第三次复发）
 
 现象：拖入 DOCX 后提示构建失败，页面仍是旧版。
 根因（为什么会）：GUI 启动 Python 没有带入 PYTHONIOENCODING，子进程再次因编码崩溃。
@@ -18,7 +18,7 @@ The plugin only reads level-2 headings as entries. Add one `##` heading per inci
 防复发：入口脚本统一设置编码环境，交付前查实际产物时间戳与版本号。
 归类：容易复发（已升级规则 R1）。
 
-## 2026-12-07 · BUG-16：多副本换行符不一致导致 hash 假漂移
+## 2026-12-07 · BUG-03：多副本换行符不一致导致 hash 假漂移
 
 现象：两个站点的同源 HTML 字节数相差几十字节，自检一直报漂移。
 根因（为什么会）：Windows 上文本写入默认把换行转成 CRLF，另一份是 LF。
@@ -26,7 +26,7 @@ The plugin only reads level-2 headings as entries. Add one `##` heading per inci
 防复发：多副本必须机器校验，并故意改坏一份验证自检能抓到。
 归类：容易复发（已升级规则 R8）。
 
-## 2026-12-14 · BUG-23：发布推送失败（写死代理节点，节点失效即整站发布失败）
+## 2026-12-14 · BUG-04：发布推送失败（写死代理节点，节点失效即整站发布失败）
 
 现象：脚本里固化的本地代理端口已失效，所有推送请求失败。
 根因（为什么会）：把易变的节点端口硬编码进发布脚本，没有运行时探测或配置覆盖。
@@ -34,7 +34,7 @@ The plugin only reads level-2 headings as entries. Add one `##` heading per inci
 防复发：脚本内禁止固定代理端口，执行后清理本任务启动的代理进程。
 归类：容易复发（已升级规则 R7）。
 
-## 2026-12-14 · BUG-24：重复修复同名函数导致另一入口回归
+## 2026-12-14 · BUG-05：重复修复同名函数导致另一入口回归
 
 现象：修好了主入口，但第二个入口仍然使用旧实现。
 根因（为什么会）：同一个功能有两处实现，只改了先打开的那一份。
@@ -42,7 +42,7 @@ The plugin only reads level-2 headings as entries. Add one `##` heading per inci
 防复发：改功能前先找全实现点；共享片段改动要检查所有使用方。
 归类：容易复发（已升级规则 R4）。
 
-## 2026-12-22 · BUG-25：发布后只在本地看到新版（页面未更新）
+## 2026-12-22 · BUG-06：发布后只在本地看到新版（页面未更新）
 
 现象：本地构建成功，但用户打开原链接仍是旧内容。
 根因（为什么会）：只构建未推送，或入口链接仍指向带旧版本的缓存地址。
