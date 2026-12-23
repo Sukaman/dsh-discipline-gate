@@ -2,17 +2,17 @@
 
 The plugin only reads level-2 headings as entries. Add one `##` heading per incident with a short symptom and root cause.
 
-## 2026-12-07 · BUG-01：入库后发布没有变化（GBK 编码崩在 ✓ 打印）
+## 2026-12-07 · BUG-01：导入后发布没有变化（GBK 编码崩在 ✓ 打印）
 
-现象：入库流程说明已写入，但发布的页面没有变化。
+现象：导入流程的数据层已写入，但发布产物没有变化。
 根因（为什么会）：子 Python 进程在 GBK 控制台打印 ✓ 时抛 UnicodeEncodeError，构建阶段退出，数据层成功但产物没有生成。
 修复：所有子进程调用传 PYTHONIOENCODING=utf-8，并检查 returncode。
 防复发：任何 subprocess/Popen 调用必须显式设置 UTF-8 子进程环境。
 归类：容易复发（已升级规则 R1）。
 
-## 2026-12-07 · BUG-02：入库图书报“构建失败”（GBK 编码第三次复发）
+## 2026-12-07 · BUG-02：导入文档报“构建失败”（GBK 编码第三次复发）
 
-现象：拖入 DOCX 后提示构建失败，页面仍是旧版。
+现象：导入文档后提示构建失败，产物仍是旧版。
 根因（为什么会）：GUI 启动 Python 没有带入 PYTHONIOENCODING，子进程再次因编码崩溃。
 修复：在统一入口与 GUI 启动脚本补齐环境变量并重新发布。
 防复发：入口脚本统一设置编码环境，交付前查实际产物时间戳与版本号。

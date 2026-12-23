@@ -1,90 +1,22 @@
 {
   "version": 1,
-  "description": "skill 路由触发词。技能名、存在与否与说明以 DSH ctx.skills.list() 的实时目录为准；这里只存触发词与一句短说明，不复制技能正文。",
+  "description": "示例技能路由触发词：技能名、存在与否与说明以 DSH ctx.skills.list() 的实时目录为准；这里只存示例触发词与一句短说明，不复制技能正文。",
   "enabled": true,
   "enforce": true,
   "maxSkillsPerTurn": 2,
   "minScore": 2,
   "triggers": {
-    "academic-termbank-translate": {
-      "summary": "本地模型翻译与术语库",
-      "keywords": ["本地模型翻译", "建术语库", "术语库翻译", "术语一致", "术语统一", "用之前的库翻", "学术翻译"]
-    },
-    "article-body-extractor": {
-      "summary": "网页/文档正文清洗",
-      "keywords": ["提取正文", "只要正文", "切掉参考文献", "评论导航", "正文清洗", "抽取正文"]
-    },
-    "browser-skill": {
-      "summary": "控制 DSH 界面/控制台/bsk",
-      "keywords": ["控制 dsh 界面", "控制dsh界面", "控制台调试", "共享控制", "bsk", "browserskill"]
-    },
-    "computer-use": {
-      "summary": "CUA 桌面操作（cua 工具前必读）",
-      "keywords": ["cua", "computer use", "电脑操作", "桌面操作"]
-    },
     "desktop-ui": {
       "summary": "点按钮/操作 Windows 软件/截图回读",
-      "keywords": ["点按钮", "操作 windows 软件", "操作windows软件", "桌面软件", "鼠标点击", "键盘输入", "截图回读", "硬 ui", "硬ui", "windows 软件"]
-    },
-    "diagnose-windows-sandbox-acl": {
-      "summary": "Windows 沙箱拒绝/ACL 诊断",
-      "keywords": ["沙箱拒绝", "权限被拒", "无法读写", "acl", "sandbox denied", "沙箱拒绝"]
-    },
-    "dsh-doc": {
-      "summary": "DSH 自身机制/插件/预调研",
-      "keywords": ["deepseek harness", "dsh 插件", "dsh插件", "dsh 配置", "dsh配置", "dsh 预设", "dsh预设", "插件开发", "插件安装", "插件升级", "agent preset", "cordis"]
-    },
-    "dsh-upgrade-plugin": {
-      "summary": "DSH 升级后插件不加载/兼容",
-      "keywords": ["插件升级后", "插件不加载", "升级后不加载", "plugin upgrade", "dsh 升级", "dsh升级"]
+      "keywords": ["点按钮", "操作 windows 软件", "操作windows软件", "桌面软件", "鼠标点击", "键盘输入", "截图回读"]
     },
     "ego-browser": {
       "summary": "打开网页/查网站/填表/抓数据",
-      "keywords": ["打开网页", "打开网站", "查网站", "上网站", "填表", "抓数据", "网页抓取", "浏览器", "登录网站", "登录账号", "网站数据"]
-    },
-    "foreign-paper-translation": {
-      "summary": "外文论文翻译/原文放链接",
-      "keywords": ["外文论文", "英文论文翻译", "英文论文", "英文文献翻译", "原文放链接", "中文正文"]
-    },
-    "live-site-publisher": {
-      "summary": "固定链接、内容可更新的页面",
-      "keywords": ["固定链接", "链接不变", "实时更新网页", "数据更新页面", "实时更新"]
-    },
-    "office": {
-      "summary": "PPT/Word/Excel/导出/渲染",
-      "keywords": ["ppt", "word", "excel", "docx", "pptx", "xlsx", "幻灯片", "表格", "文档", "导出 pdf", "导出pdf", "渲染版式", "重算公式", "office"]
-    },
-    "official-plugins": {
-      "summary": "飞书/企微/钉钉/腾讯会议/Notion/Linear",
-      "keywords": ["飞书", "企业微信", "钉钉", "腾讯会议", "notion", "腾讯文档", "linear", "官方插件", "连接器"]
-    },
-    "paper-reference-archive": {
-      "summary": "文献档案/参考文献/题录",
-      "keywords": ["文献档案", "参考文献表", "参考文献", "收录这篇", "全文附上", "引用了哪里", "补题录", "gbt 7714", "gb/t 7714", "题录"]
-    },
-    "personalized-pages": {
-      "summary": "为 DSH 做页面/面板/小组件",
-      "keywords": ["做个页面", "加个页面", "做个面板", "加个面板", "个性化页面", "可复用页面", "live view", "小组件"]
-    },
-    "rea-reverse-security": {
-      "summary": "逆向/反编译/查偷偷上报/安全审查",
-      "keywords": ["逆向", "反编译", "找接口", "查偷偷上报", "偷偷上报", "加固签名", "硬编码密钥", "安全审查", "逆向工程", "apk 分析"]
-    },
-    "reverse-engineer-anything": {
-      "summary": "固件/Electron/AgentEnv/托管代码逆向",
-      "keywords": ["固件", "electron 包", "electron 应用", "agentenv", "托管代码逆向", "固件提取", "逆向固件"]
+      "keywords": ["打开网页", "打开网站", "查网站", "网页抓取", "浏览器", "登录网站"]
     },
     "sharelink": {
       "summary": "把本地文件变成可读链接",
-      "keywords": ["变成链接", "能读全文的链接", "分享文件", "分享链接", "生成链接", "分享成网页", "共享链接"]
-    },
-    "temp-paper-zone": {
-      "summary": "还没下到全文的论文队列",
-      "keywords": ["临时论文区", "还没下到全文", "还要去下载", "未获取正文", "论文链接队列"]
-    },
-    "thesis-writing-zone": {
-      "summary": "论文初稿引用标注/改综述/建议",
-      "keywords": ["引用标注", "识别我用了哪些文献", "改综述", "论文建议", "论文撰写区", "初稿"]
+      "keywords": ["变成链接", "分享文件", "分享链接", "生成链接", "共享链接"]
     }
   }
 }

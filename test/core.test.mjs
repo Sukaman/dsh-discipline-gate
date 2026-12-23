@@ -12,6 +12,7 @@ import {
   hasActionIntent,
   invalidateForMutation,
   keywordMatches,
+  keywordMatchesPolar,
   matchDocRoutes,
   matchDefects,
   matchRules,
@@ -86,6 +87,115 @@ test('R5 no longer fires on the word 路由 in a skill-router task', () => {
   assert.equal(picked.some((r) => r.id === 'R5'), false, `R5 should not match: ${picked.map((r) => r.id)}`)
 })
 
+test('polarity matching ignores negated occurrences and respects contrast markers', () => {
+  assert.equal(keywordMatchesPolar('只读检查站点，不改页面', '站点', { ignoreNegated: true }), false)
+  assert.equal(keywordMatchesPolar('不改页面，但直接修改站点', '修改', { ignoreNegated: true }), true)
+  assert.equal(keywordMatchesPolar('无需重建，只需更新文案', '重建', { ignoreNegated: true }), false)
+  assert.equal(keywordMatchesPolar('未改文件，mtime 保持为 0', '改', { ignoreNegated: true }), false)
+  assert.equal(keywordMatchesPolar('不改代码直接重构', '重构', { ignoreNegated: true }), true)
+  assert.equal(keywordMatchesPolar('不得不改', '改', { ignoreNegated: true }), true)
+  // Without the option the helper stays a raw keyword check.
+  assert.equal(keywordMatchesPolar('不改页面', '改', {}), true)
+})
+
+test('structured fields stop example rules from matching alternatives and negated prose', () => {
+  const fields = {
+    task: '更新发布说明摘要',
+    taskType: 'doc',
+    why: '只更新文案摘要，不重建索引，不跑全量',
+    alternatives: '不改站点页面，无需重新发布',
+    existing: '已有索引和重建脚本，现成站点页面可复用',
+    value: '发布说明更准确',
+    scope: '只改摘要，不动页面',
+    successCriteria: '',
+    stopCondition: '',
+    verify: '核对摘要文案',
+  }
+  const ids = matchRules(rules, '', { max: 99, fields }).map((r) => r.id)
+  assert.equal(ids.includes('R5'), false, `R5 leaked from non-intent fields: ${ids}`)
+  assert.equal(ids.includes('R9'), false, `R9 leaked from non-intent fields: ${ids}`)
+})
+
+test('R5 requires site domain and change action in the same intent field', () => {
+  const r5 = rules.find((r) => r.id === 'R5')
+  const readOnly = {
+    task: '只读检查站点发布失败原因，不改页面',
+    why: '用户反馈站点打不开，不修改页面只读日志',
+    value: '',
+    scope: '',
+  }
+  assert.equal(matchRules([r5], '', { fields: readOnly }).some((r) => r.id === 'R5'), false)
+  const splitFields = { task: '查看站点截图', why: '用户需要确认界面', value: '只做只读核对', scope: '更新记录并发布说明' }
+  assert.equal(matchRules([r5], '', { fields: splitFields }).some((r) => r.id === 'R5'), false)
+  const realSite = {
+    task: '修改站点首页筛选栏并重新发布',
+    why: '用户需要只看最近更新',
+    value: '',
+    scope: '只改页面与前端，不改检索',
+  }
+  assert.equal(matchRules([r5], '', { fields: realSite }).some((r) => r.id === 'R5'), true)
+  const shortEdit = { task: '改一下页面按钮', why: '用户反馈按钮样式错位需要修复', value: '', scope: '' }
+  assert.equal(matchRules([r5], '', { fields: shortEdit }).some((r) => r.id === 'R5'), true)
+})
+
+test('R9 catches real incremental/build tasks but not negated prose', () => {
+  const r9 = rules.find((r) => r.id === 'R9')
+  const negated = {
+    task: '更新发布说明摘要',
+    why: '只更新文案摘要，不重建索引，不跑全量',
+    alternatives: '没有重建索引，也不需要增量构建',
+    existing: '已有索引和重建脚本',
+    value: '',
+    scope: '',
+  }
+  assert.equal(matchRules([r9], '', { fields: negated }).some((r) => r.id === 'R9'), false)
+  const realBuild = {
+    task: '新增数据项并重建索引',
+    why: '新增条目需要进入查询索引，未变文件不能重写',
+    value: '',
+    scope: '默认增量更新，保留 --force 全量重建并验证',
+  }
+  assert.equal(matchRules([r9], '', { fields: realBuild }).some((r) => r.id === 'R9'), true)
+  const readOnly = { task: '只读查询索引状态', why: '确认已有索引的实际状态', value: '', scope: '' }
+  assert.equal(matchRules([r9], '', { fields: readOnly }).some((r) => r.id === 'R9'), false)
+})
+
+test('contract-style rule stays on intent fields, filters negation and pairs domain with action in one field', () => {
+  const contract = {
+    id: 'C1',
+    title: '发布契约',
+    ignoreNegated: true,
+    matchFields: ['task', 'why', 'value'],
+    keywords: ['发布契约', '数据库迁移', '接口变更', '发布流程'],
+    requireGroups: [
+      ['发布契约', '数据库迁移', '接口变更', '发布流程'],
+      ['修改', '修复', '添加', '更新', '同步', '回填', '接入', '替换', '迁移', '部署', '发布', '生成', '升级', '落地'],
+    ],
+  }
+  const unrelated = {
+    task: '启用某个插件',
+    why: '用户要求修改并启用插件，已有依赖已安装',
+    existing: '已读发布契约与接口说明',
+    value: '',
+    verify: '查看配置',
+  }
+  assert.equal(matchRules([contract], '', { fields: unrelated }).some((r) => r.id === 'C1'), false)
+  const readOnly = {
+    task: '只读检查发布流程，不修改配置',
+    why: '不更新接口说明，只核对状态',
+    value: '',
+  }
+  assert.equal(matchRules([contract], '', { fields: readOnly }).some((r) => r.id === 'C1'), false)
+  const split = { task: '分析接口变更记录', why: '需要建立一份可复用基线', value: '' }
+  assert.equal(matchRules([contract], '', { fields: split }).some((r) => r.id === 'C1'), false)
+  const realChange = {
+    task: '修改发布契约的迁移流程',
+    why: '数据库迁移流程漂移，需要回填契约并同步文档',
+    value: '',
+  }
+  assert.equal(matchRules([contract], '', { fields: realChange }).some((r) => r.id === 'C1'), true)
+})
+
 test('R3 is an explicit 不重复造轮子 red line and R7 ignores github talk', () => {
   const r3 = rules.find((r) => r.id === 'R3')
   assert.match(r3.title, /不重复造轮子/)
@@ -102,7 +212,7 @@ test('python subprocess/encoding task hits R1 and R3', () => {
 })
 
 test('feature task hits R3/R4 and always-rule survives max cap', () => {
-  const picked = matchRules(rules, '新增功能：给图书馆页面做导出', { max: 2 })
+  const picked = matchRules(rules, '新增功能：给站点页面做导出', { max: 2 })
   const ids = picked.map((r) => r.id)
   assert.ok(ids.length <= 2)
   assert.ok(ids.includes('R3'), `R3 must always survive cap: ${ids}`)
@@ -137,7 +247,7 @@ test('defaultRules picks configured ids', () => {
 })
 
 test('GBK/编码 task matches encoding defect entries', () => {
-  const matched = matchDefects(defects, '入库报构建失败，GBK 编码打印 ✓ 崩了', rules, { max: 3 })
+  const matched = matchDefects(defects, '导入报构建失败，GBK 编码打印 ✓ 崩了', rules, { max: 3 })
   assert.ok(matched.length > 0, 'expected defect hits')
   const titles = matched.map((m) => m.defect.title).join('\n')
   assert.match(titles, /BUG-01|BUG-02|编码/)

@@ -333,6 +333,37 @@ try {
     assert.equal(fourth.messages.length, 2, 'turn +3 exceeds cooldownTurns=2')
   })
 
+  await test('preflight receipt applies field-scoped polarity and pair gates', async () => {
+    const paperReceipt = await preflight({
+      task: '更新发布说明摘要',
+      taskType: 'doc',
+      why: '只更新文案摘要，不重建索引，不跑全量',
+      alternatives: '不改站点页面，无需重新发布',
+      existing: '已有索引和重建脚本，现成站点页面可复用',
+      scope: '只改摘要，不动页面',
+      verify: '核对摘要文案',
+      reviewedDocs: ['README.md', 'DELIVERY.md'],
+    }, 18)
+    assert.doesNotMatch(paperReceipt, /R5 静态站先发布再验/)
+    assert.doesNotMatch(paperReceipt, /R9 增量与全套/)
+
+    const siteReceipt = await preflight({
+      task: '修改站点首页筛选栏并重建索引',
+      taskType: 'feature',
+      why: '用户需要只看最近条目，首页需要前端筛选并回填',
+      alternatives: '不做独立页面，直接在现有站点页面加筛选，保留增量与 --force 全量重建',
+      existing: '现成站点页面与索引生成脚本可复用，已查缺陷排查记录',
+      value: '用户打开首页就能筛选最近条目',
+      scope: '只改站点首页与索引构建入口，保留增量并验证 --force',
+      successCriteria: '首页筛选可用，增量构建未变文件改动为 0',
+      stopCondition: '若重建导致未变文件改动则停止回退',
+      verify: '跑 core/harness 测试并核对增量统计',
+      reviewedDocs: allDocs,
+    }, 19)
+    assert.match(siteReceipt, /R5 静态站先发布再验/)
+    assert.match(siteReceipt, /R9 增量与全套/)
+  })
+
   await test('audit.jsonl persisted all traditional and skill-routing events', async () => {
     const auditPath = path.join(ruleDir, 'audit.jsonl')
     assert.ok(fs.existsSync(auditPath))

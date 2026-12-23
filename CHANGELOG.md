@@ -1,10 +1,18 @@
 # CHANGELOG
 
+## 1.5.0 — 2026-12-23
+
+- 规则引擎降噪：`matchRules` 新增可选规则字段 `matchFields`（只扫意图字段）、`ignoreNegated`（同分句否定过滤，遇转折恢复）、`requireGroups`（AND-of-OR 领域配对；结构化模式下须同字段成立）、`ignorePhrases`（匹配前遮掉复合名词）；未配置这些字段的规则行为不变。
+- `discipline_preflight` 保留原 `routeText` 供文档路由与缺陷匹配使用，另把结构化字段传给规则匹配；`agent/pre-step` 仍按纯文本匹配。核心新增 `keywordMatchesPolar` / `isNegatedAt`，仍零第三方依赖。
+- 示例规则包与测试夹具：R5 改为站点领域词 + 改动动词在同一意图字段配对，并去掉 `html/css/js` 泛技术词（`core.js` 等文件名不再误触发）；R9 增加领域/管线动作配对并加入通用 `ignorePhrases` 示例；夹具与用例使用通用的站点、发布与索引构建场景。
+- 回归：`core.test.mjs` 26 项、`plugin-harness.test.mjs` 17 项全部通过；`examples/discipline/rules.json` 的 R5 示例同步更新；未改 `doc-routes.json` 或其它插件。
+- 同步更新 `docs/DETAIL.md`。边界：否定/配对仍是轻量启发式，跨句指代与纯文本轮次仍可能误判，宿主可按自身领域词表调整规则配置。
+
 ## 1.4.2 — 2026-12-22
 
-- 规则降噪（按 24h 审计统计）：R5 删去泛词「链接」「网站」、R9 删去「数据」「文献」，消除「给文献链接」误触发静态站发布、「只读筛文献/写记忆」误触发增量全套提示；真实改站与入库任务仍命中。
+- 规则降噪（按使用审计统计）：R5 删去跨语境泛词「链接」「网站」、R9 删去跨语境泛词等，降低静态站发布与增量全套提示的误报；真实改站与构建任务仍命中。
 - 文档路由新增 `dev-light`（只读审计/统计/核对/盘点/调研，只要求 `DELIVERY.md`），并从 `dev` 关键词去掉「工具/项目/脚本/新增/测试/构建/接口」泛词；真改代码仍命中 `dev` 两份文档，降低「已读但漏申报」的负担。
-- 发布通用化：`index.js`、`lib/core.js`、CHANGELOG 与测试中的具体工作区文档名统一替换为通用示例名（`README.md`、`DELIVERY.md`、`DEFECTS.md`、`ACADEMIC.md`、`LIBRARY.md`）；新增 `test/fixtures/` 自包含夹具（`rules.json`、`skill-routes.json`、`doc-routes.json`、`DEFECTS.md`），两套测试不再读取宿主工作区文件。
+- 发布通用化：`index.js`、`lib/core.js`、CHANGELOG 与测试中的具体工作区文档名统一替换为通用示例名（`README.md`、`DELIVERY.md`、`DEFECTS.md`、`GUIDE.md`、`DOMAIN.md`）；新增 `test/fixtures/` 自包含夹具（`rules.json`、`skill-routes.json`、`doc-routes.json`、`DEFECTS.md`），两套测试不再读取宿主工作区文件。
 - 回归：`core.test.mjs` 21 项、`plugin-harness.test.mjs` 16 项全过；误报样本与真实任务定向回归全对。
 
 ## 1.4.1 — 2026-12-22
@@ -20,7 +28,7 @@
 
 ## 1.3.0 — 2026-12-22
 
-- 新增文档路由 `.dsh/discipline/doc-routes.json`（`rules.json` 的 `docRoutesFile` 引用）：按任务关键词把「必读文档」映射到子文档（base：`README.md`；学术、图书馆、翻译、术语表、开发、两个插件细节各有路由）。
+- 新增文档路由 `.dsh/discipline/doc-routes.json`（`rules.json` 的 `docRoutesFile` 引用）：按任务关键词把「必读文档」映射到子文档（base：`README.md`；路由示例按通用团队子领域划分，宿主可按自己的文档结构调整）。
 - `agent/pre-step` 的短开工令新增 `先读：... → 读后把路径写进 reviewedDocs` 一行（最多 5 份）；路由命中文档随任务变化。
 - `discipline_preflight` 新增必填 `reviewedDocs` 数组：同时校验 ① 文本申报列出所有必读文档；② `tools/result` 记录的 `read` 工具成功读取（按工作区相对路径匹配）。任一缺失即拒绝登记并列明缺哪份；审计新增 `doc-read`、`preflight-blocked-docs`。
 - 通用化文案：locale（中/英）、README、package description 不再假设个人工作区或特定项目；发布仓库的 `examples/discipline/doc-routes.json` 提供可替换的通用子领域路由模板（用户按自己的文档分类自定义）。

@@ -148,10 +148,10 @@ function loadPack(ruleDir) {
   }
 }
 
-function matchPack(pack, text) {
+function matchPack(pack, text, options = {}) {
   const maxRules = Number.isInteger(pack.raw.maxRulesPerTurn) ? pack.raw.maxRulesPerTurn : 5
   const maxDefects = Number.isInteger(pack.raw.maxDefectsPerTurn) ? pack.raw.maxDefectsPerTurn : 3
-  let rules = matchRules(pack.rules, text, { max: maxRules })
+  let rules = matchRules(pack.rules, text, { max: maxRules, fields: options.fields })
   if (rules.length === 0) rules = defaultRules(pack, maxRules)
   const defects = matchDefects(pack.defects, text, pack.rules, { max: maxDefects })
   return { rules, defects, maxRules, maxDefects }
@@ -331,6 +331,18 @@ export function apply(ctx, config) {
       }
       const turn = turnOf(agent)
       const routeText = [value.task, value.taskType, value.why, value.alternatives, value.existing, value.value, value.scope, value.successCriteria, value.stopCondition, value.verify].filter(Boolean).join('\n')
+      const ruleFields = {
+        task: value.task,
+        taskType: value.taskType,
+        why: value.why,
+        alternatives: value.alternatives,
+        existing: value.existing,
+        value: value.value,
+        scope: value.scope,
+        successCriteria: value.successCriteria,
+        stopCondition: value.stopCondition,
+        verify: value.verify,
+      }
       const docMatch = matchDocRoutes(pack.docRoutes, routeText)
       const requiredDocs = docMatch.docs
       const actualRead = readSet(agent.id)
@@ -351,7 +363,7 @@ export function apply(ctx, config) {
         })
         throw new Error(`discipline_preflight: ${parts.join('；')}。请先用 read 工具读这些文件，把相对路径写进 reviewedDocs 后再调用（命中路由：${docMatch.routes.map((r) => r.id).join(', ') || 'base'}）。`)
       }
-      const matched = matchPack(pack, routeText)
+      const matched = matchPack(pack, routeText, { fields: ruleFields })
       const state = stateFor(agent, turn)
       recordPreflight(state, { ...value, requiredDocs, rules: matched.rules.map((r) => r.id), defects: matched.defects.map((d) => d.defect.title) })
       const auditError = appendAudit(ruleDir, {
