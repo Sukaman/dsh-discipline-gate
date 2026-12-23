@@ -1,8 +1,15 @@
 # CHANGELOG
 
+## 1.4.2 — 2026-12-22
+
+- 规则降噪（按 24h 审计统计）：R5 删去泛词「链接」「网站」、R9 删去「数据」「文献」，消除「给文献链接」误触发静态站发布、「只读筛文献/写记忆」误触发增量全套提示；真实改站与入库任务仍命中。
+- 文档路由新增 `dev-light`（只读审计/统计/核对/盘点/调研，只要求 `DELIVERY.md`），并从 `dev` 关键词去掉「工具/项目/脚本/新增/测试/构建/接口」泛词；真改代码仍命中 `dev` 两份文档，降低「已读但漏申报」的负担。
+- 发布通用化：`index.js`、`lib/core.js`、CHANGELOG 与测试中的具体工作区文档名统一替换为通用示例名（`README.md`、`DELIVERY.md`、`DEFECTS.md`、`ACADEMIC.md`、`LIBRARY.md`）；新增 `test/fixtures/` 自包含夹具（`rules.json`、`skill-routes.json`、`doc-routes.json`、`DEFECTS.md`），两套测试不再读取宿主工作区文件。
+- 回归：`core.test.mjs` 21 项、`plugin-harness.test.mjs` 16 项全过；误报样本与真实任务定向回归全对。
+
 ## 1.4.1 — 2026-12-22
 
-- README 新增「让你的 Agent 安装（一句话）」：给出一段可直接复制给 DSH Agent 的安装指令（git clone → `plugin_manager install_bundle` 本地目录 → 确认 `application: applied` → 复制 examples 规则包）；明确 Agent 侧工具是 `plugin_manager`、target 为本地绝对路径；市场收录后可用 Plugins → Discover 或 `/find-plugin`。仅文档改动，代码与工具语义不变。
+- README 新增「让你的 Agent 安装（一句话）」：可直接复制给 DSH Agent 的安装指令（git clone → `plugin_manager install_bundle` 本地目录 → 确认 `application: applied` → 复制 examples 规则包）；明确市场收录后可用 Plugins → Discover 或 `/find-plugin`。仅文档改动，代码与工具语义不变。
 
 ## 1.4.0 — 2026-12-22
 
@@ -13,10 +20,11 @@
 
 ## 1.3.0 — 2026-12-22
 
-- 新增 **文档路由**（`doc-routes.json`，`rules.json` 的 `docRoutesFile` 引用）：`baseDocs` 定义每次动作任务必读的入口文档，`routes` 按关键词把任务映射到各子领域文档（`id / title / keywords / docs`，路径相对工作区根）；短提示新增 `先读：… → 请把路径写进 reviewedDocs`。
-- `discipline_preflight` 新增必填 `reviewedDocs` 数组：同时校验申报列表与 `tools/result` 记录的真实 `read` 成功读取（会话级、按工作区相对路径匹配）；未读或未申报即拒绝并列明漏读/漏报；审计新增 `doc-read`、`preflight-blocked-docs`。
-- 全面通用化：README/locale/package/DETAIL 去掉个人工作区与特定项目假设；`examples/discipline/` 新增通用 `doc-routes.json`（后端/前端/发布占位示例）与 `README.md`。用户可以按自己的文档分类建立不同子领域，规则、技能触发词、文档路由与复盘全部由用户工作区配置。
-- 测试更新：core 20 项、harness 16 项全部通过（使用 `examples/discipline/` 通用 fixtures，不依赖个人工作区）。
+- 新增文档路由 `.dsh/discipline/doc-routes.json`（`rules.json` 的 `docRoutesFile` 引用）：按任务关键词把「必读文档」映射到子文档（base：`README.md`；学术、图书馆、翻译、术语表、开发、两个插件细节各有路由）。
+- `agent/pre-step` 的短开工令新增 `先读：... → 读后把路径写进 reviewedDocs` 一行（最多 5 份）；路由命中文档随任务变化。
+- `discipline_preflight` 新增必填 `reviewedDocs` 数组：同时校验 ① 文本申报列出所有必读文档；② `tools/result` 记录的 `read` 工具成功读取（按工作区相对路径匹配）。任一缺失即拒绝登记并列明缺哪份；审计新增 `doc-read`、`preflight-blocked-docs`。
+- 通用化文案：locale（中/英）、README、package description 不再假设个人工作区或特定项目；发布仓库的 `examples/discipline/doc-routes.json` 提供可替换的通用子领域路由模板（用户按自己的文档分类自定义）。
+- 工具说明与拦截提示同步更新；测试更新：core 20 项、harness 16 项全部通过。
 
 ## 1.2.0 — 2026-12-22
 
@@ -39,7 +47,7 @@
 ## 1.0.0 — 2026-12-22
 
 - 新建 host bundle `dsh-discipline-gate`（纪律守门）。
-- `agent/pre-step`：每轮注入当轮命中的红线（每轮最多 7 条，`always` 规则必留）与最多 3 条相关复盘（只读工作区 `.dsh/discipline/rules.json` 与 `defectFile` 指向的复盘记录）。
+- `agent/pre-step`：每轮注入当轮命中的红线（每轮最多 7 条，`always` 规则必留）与最多 3 条相关复盘（只读工作区 `.dsh/discipline/rules.json` 与 `DEFECTS.md`）。
 - 零第三方依赖：不 import `@deepseek-ai/*`（工作区本地链接 bundle 无法解析它们），本地构造与官方 `createUserMessage` 同形的冻结 user 消息；`rulesDir` / `maxStopNags` 从行配置防御式读取。
 - `tools/pre-execute`：本轮未登记施工单时拒绝 `write / edit / apply_patch / pwsh / bash / cua_run_code / plugin_manager`。
 - `agent/turn-stopping`：改动后无通过与验证记录时 steer 退回，默认最多 2 次。

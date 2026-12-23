@@ -26,10 +26,9 @@ import {
 } from '../lib/core.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-const fixtureDir = path.join(here, '..', 'examples', 'discipline')
-const rulesPath = path.join(fixtureDir, 'rules.json')
-const defectsPath = path.join(fixtureDir, 'defects.md')
-const docRoutesPath = path.join(fixtureDir, 'doc-routes.json')
+const workspace = path.resolve(here, 'fixtures')
+const rulesPath = path.join(workspace, '.dsh', 'discipline', 'rules.json')
+const defectsPath = path.join(workspace, 'DEFECTS.md')
 
 let passed = 0
 function test(name, fn) {
@@ -60,12 +59,12 @@ const catalog = [
   { name: 'rea-reverse-security', description: 'security' },
 ]
 
-test('parseDefects reads real review log headings', () => {
-  assert.ok(defects.length >= 5, `expected >=5 defects, got ${defects.length}`)
+test('parseDefects reads review log headings', () => {
+  assert.ok(defects.length >= 3, `expected >=3 defects, got ${defects.length}`)
   const titles = defects.map((d) => d.title).join('\n')
-  assert.match(titles, /BUG-14/)
-  assert.match(titles, /BUG-15/)
-  assert.match(titles, /BUG-23/)
+  assert.match(titles, /BUG-01/)
+  assert.match(titles, /BUG-02/)
+  assert.match(titles, /BUG-03/)
 })
 
 test('parseDefects tolerates BOM and CRLF', () => {
@@ -141,13 +140,13 @@ test('GBK/编码 task matches encoding defect entries', () => {
   const matched = matchDefects(defects, '入库报构建失败，GBK 编码打印 ✓ 崩了', rules, { max: 3 })
   assert.ok(matched.length > 0, 'expected defect hits')
   const titles = matched.map((m) => m.defect.title).join('\n')
-  assert.match(titles, /BUG-14|BUG-15|GBK|编码/)
+  assert.match(titles, /BUG-01|BUG-02|编码/)
 })
 
 test('proxy/node task matches proxy defect entries', () => {
   const matched = matchDefects(defects, '发布推送失败，写死代理节点端口', rules, { max: 3 })
   const titles = matched.map((m) => m.defect.title).join('\n')
-  assert.match(titles, /代理|节点|BUG-23/)
+  assert.match(titles, /代理|节点|BUG-04/)
 })
 
 test('skill candidates match curated triggers, respect minScore and skip loaded', () => {
@@ -200,7 +199,7 @@ test('validatePreflightInput rejects empty shell answers', () => {
   assert.equal(validatePreflightInput({ ...smallFix, task: '重构导出模块并修正文案' }).ok, false)
 })
 
-test('needsDeepReview matches task types and large-change keywords', () => {
+test('needsDeepReview prongs match task types and large-change keywords', () => {
   assert.equal(needsDeepReview({ task: '修一个错字', taskType: 'fix' }), false)
   assert.equal(needsDeepReview({ task: '整理文档', taskType: 'doc' }), false)
   assert.equal(needsDeepReview({ task: '新增导出', taskType: 'feature' }), true)
@@ -209,24 +208,23 @@ test('needsDeepReview matches task types and large-change keywords', () => {
   assert.equal(needsDeepReview({ task: '重构导出模块', taskType: 'fix' }), true)
 })
 
-test('doc routes add base docs and matched subdomain docs; reviewed docs normalize and match', () => {
-  const docRoutes = JSON.parse(fs.readFileSync(docRoutesPath, 'utf8').replace(/^\uFEFF/, ''))
+test('doc routes add base docs and matched route docs; reviewed docs normalize and match', () => {
+  const docRoutes = JSON.parse(fs.readFileSync(path.join(workspace, '.dsh', 'discipline', 'doc-routes.json'), 'utf8').replace(/^\uFEFF/, ''))
   const base = matchDocRoutes(docRoutes, '你好')
   assert.deepEqual(base.docs, ['README.md'])
-  const hit = matchDocRoutes(docRoutes, '部署后端接口并更新页面组件')
-  assert.ok(hit.docs.includes('README.md'))
-  assert.ok(hit.docs.includes('docs/backend.md'))
-  assert.ok(hit.docs.includes('docs/frontend.md'))
-  assert.ok(hit.docs.includes('docs/release.md'))
-  assert.ok(hit.routes.some((r) => r.id === 'backend'))
-  assert.ok(hit.routes.some((r) => r.id === 'frontend'))
-  assert.ok(hit.routes.some((r) => r.id === 'release'))
-  assert.deepEqual(normalizeReviewedDocs(['README.md', ' docs/backend.md ']), ['README.md', 'docs/backend.md'])
-  assert.deepEqual(normalizeReviewedDocs('README.md, docs/release.md'), ['README.md', 'docs/release.md'])
+  const dev = matchDocRoutes(docRoutes, '帮我修复 discipline-gate 插件脚本的 bug')
+  assert.ok(dev.docs.includes('README.md'))
+  assert.ok(dev.docs.includes('DELIVERY.md'))
+  assert.ok(dev.docs.includes('DEFECTS.md'))
+  assert.ok(dev.docs.includes('discipline-gate/docs/DETAIL.md'))
+  assert.ok(dev.routes.some((r) => r.id === 'dev'))
+  assert.ok(dev.routes.some((r) => r.id === 'plugin-discipline'))
+  assert.deepEqual(normalizeReviewedDocs(['README.md', ' DELIVERY.md ']), ['README.md', 'DELIVERY.md'])
+  assert.deepEqual(normalizeReviewedDocs('README.md, DEFECTS.md'), ['README.md', 'DEFECTS.md'])
   assert.equal(normalizeReviewedDocs(undefined), null)
-  assert.equal(docPathMatches('C:\\ws\\docs\\backend.md', 'docs/backend.md'), true)
-  assert.equal(docPathMatches('backend.md', 'docs/backend.md'), true)
-  assert.equal(docPathMatches('docs/frontend.md', 'docs/backend.md'), false)
+  assert.equal(docPathMatches('C:\\ws\\DELIVERY.md', 'DELIVERY.md'), true)
+  assert.equal(docPathMatches('docs/DETAIL.md', 'discipline-gate/docs/DETAIL.md'), true)
+  assert.equal(docPathMatches('别的.md', 'DELIVERY.md'), false)
 })
 
 test('turn state machine requires preflight, invalidates on mutation, requires passing postflight', () => {
@@ -255,17 +253,17 @@ test('turn state machine requires preflight, invalidates on mutation, requires p
 
 test('turn brief is compact, hit-only formatted and names the workflow', () => {
   const picked = [rules.find((r) => r.id === 'R1'), rules.find((r) => r.id === 'R3')]
-  const matched = [{ defect: { title: '2026-12-07 · BUG-14：外文入库"说入库了但发布没变化"（GBK 编码崩在 ✓）', body: '' } }]
+  const matched = [{ defect: { title: '2026-12-02 · BUG-02：示例编码问题（子进程未设 UTF-8）', body: '' } }]
   const skills = [{ name: 'desktop-ui', why: '点按钮/操作 Windows 软件/截图回读' }]
-  const brief = formatTurnBrief({ rules: picked, defects: matched, skills, documents: ['README.md', 'docs/backend.md'], maxDefects: 2, maxSkills: 2 })
+  const brief = formatTurnBrief({ rules: picked, defects: matched, skills, documents: ['README.md', 'DELIVERY.md', 'DEFECTS.md'], maxDefects: 2, maxSkills: 2 })
   assert.match(brief, /^【纪律守门】先 discipline_preflight 再动手/)
   assert.match(brief, /必填 why\/alternatives/)
   assert.match(brief, /新功能\/大改另填 value\/scope\/successCriteria\/stopCondition/)
   assert.match(brief, /红线：R1 子进程编码；R3 不重复造轮子（先查现成与复盘）/)
-  assert.match(brief, /先读：`README\.md`、`docs\/backend\.md`/)
+  assert.match(brief, /先读：`README\.md`、`DELIVERY\.md`、`DEFECTS\.md`/)
   assert.match(brief, /技能：desktop-ui（点按钮\/操作 Windows 软件\/截图回读）/)
   assert.match(brief, /skill_skip\(skill, reason\)/)
-  assert.match(brief, /复盘：BUG-14 /)
+  assert.match(brief, /复盘：BUG-02 /)
   assert.match(brief, /完成后 discipline_postflight 登记验证$/)
   assert.ok(brief.length < 650, `brief too long: ${brief.length}`)
   assert.equal(brief.includes('插件自动注入'), false)

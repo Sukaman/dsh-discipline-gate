@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "description": "测试夹具：通用文档路由示例。",
+  "baseDocs": ["README.md"],
+  "routes": [
+    {
+      "id": "dev-light",
+      "title": "只读诊断/审计/统计/核对",
+      "keywords": ["审计", "统计", "核对", "盘点", "调研", "分析", "评估", "审查", "计数", "抽查", "复盘", "规则建议"],
+      "docs": ["DELIVERY.md"]
+    },
+    {
+      "id": "dev",
+      "title": "开发/改功能/修 bug/脚本/插件",
+      "keywords": ["功能", "开发", "实现", "修复", "bug", "插件", "重构", "部署", "代码", "修改代码", "改代码", "加参数"],
+      "docs": ["DELIVERY.md", "DEFECTS.md"]
+    },
+    {
+      "id": "plugin-discipline",
+      "title": "纪律守门插件细节",
+      "keywords": ["discipline-gate", "纪律守门", "discipline_preflight", "skill_skip", "skill-routes"],
+      "docs": ["discipline-gate/docs/DETAIL.md"]
+    }
+  ]
+}

@@ -290,7 +290,7 @@ export function apply(ctx, config) {
       + '所有任务必填 why（为什么现在做：具体现象/证据/不做后果，至少 8 字，禁止只写“优化一下/提升体验”）与 alternatives（更轻/现成/更小的替代及取舍：不做/现有工具/配置/最小修补/修根因，至少 8 字）。'
       + 'feature / ops / other 或大改动（重构、迁移、换方案、批量、新模块等）另必填 value（解决谁的什么问题/预期收益，至少 8 字）、scope（最小交付范围与不做什么）、successCriteria（可验证的成功标准）、stopCondition（停止/回滚条件）。'
       + 'existing 必须写清现成方案与缺陷复盘的检索结论：搜了什么、用了哪个成熟库/原生能力/已有实现，或为什么现成不够必须自写。'
-      + 'reviewedDocs 必填数组：本轮已经用 read 工具实际读过的必读文档相对路径（例如 ["两大板块索引.md","交付纪律.md","缺陷复盘.md"]）；文档路由由 .dsh/discipline/doc-routes.json 按任务关键词决定，未实际读过的必读文档会导致登记被拒绝并列明缺哪份。'
+      + 'reviewedDocs 必填数组：本轮已经用 read 工具实际读过的必读文档相对路径（例如 ["README.md","DELIVERY.md","DEFECTS.md"]）；文档路由由 .dsh/discipline/doc-routes.json 按任务关键词决定，未实际读过的必读文档会导致登记被拒绝并列明缺哪份。'
       + 'verify 写清完成后的验证方式：跑什么命令、看什么结果。登记后工具会返回本轮命中的红线与相关复盘；请先把施工单压缩成 3–5 行给用户看，再开始改动。',
     parameters: {
       type: 'object',
@@ -305,7 +305,7 @@ export function apply(ctx, config) {
         successCriteria: { type: 'string', description: 'feature/ops/other 或大改动必填：可验证的成功标准' },
         stopCondition: { type: 'string', description: 'feature/ops/other 或大改动必填：什么情况停止/回滚' },
         verify: { type: 'string', description: '完成后的验证方式：跑什么命令、看什么结果、覆盖哪些入口' },
-        reviewedDocs: { type: 'array', items: { type: 'string' }, description: '必填：本轮用 read 工具实际读过的文档相对路径（如 两大板块索引.md、交付纪律.md、缺陷复盘.md）；未命中文档路由时传 []' },
+        reviewedDocs: { type: 'array', items: { type: 'string' }, description: '必填：本轮用 read 工具实际读过的文档相对路径（如 README.md、DELIVERY.md、DEFECTS.md）；未命中文档路由时传 []' },
       },
       required: ['task', 'taskType', 'why', 'alternatives', 'existing', 'verify', 'reviewedDocs'],
       additionalProperties: false,

@@ -6,22 +6,20 @@ import { fileURLToPath } from 'node:url'
 import { apply } from '../index.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-const fixtureDir = path.join(here, '..', 'examples', 'discipline')
-const realRules = fs.readFileSync(path.join(fixtureDir, 'rules.json'), 'utf8')
-const realRoutes = fs.readFileSync(path.join(fixtureDir, 'skill-routes.json'), 'utf8')
-const realDocRoutes = fs.readFileSync(path.join(fixtureDir, 'doc-routes.json'), 'utf8')
-const realDefects = fs.readFileSync(path.join(fixtureDir, 'defects.md'), 'utf8')
+const workspace = path.resolve(here, 'fixtures')
+const realRules = fs.readFileSync(path.join(workspace, '.dsh', 'discipline', 'rules.json'), 'utf8')
+const realRoutes = fs.readFileSync(path.join(workspace, '.dsh', 'discipline', 'skill-routes.json'), 'utf8')
+const realDocRoutes = fs.readFileSync(path.join(workspace, '.dsh', 'discipline', 'doc-routes.json'), 'utf8')
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'discipline-gate-e2e-'))
 const ruleDir = path.join(tempRoot, 'discipline')
 fs.mkdirSync(ruleDir, { recursive: true })
 const rules = JSON.parse(realRules.replace(/^\uFEFF/, ''))
-rules.defectFile = 'defects.md'
+rules.defectFile = path.join(workspace, 'DEFECTS.md')
 rules.skillRoutesFile = 'skill-routes.json'
 rules.docRoutesFile = 'doc-routes.json'
 fs.writeFileSync(path.join(ruleDir, 'rules.json'), JSON.stringify(rules, null, 2), 'utf8')
 fs.writeFileSync(path.join(ruleDir, 'skill-routes.json'), realRoutes, 'utf8')
 fs.writeFileSync(path.join(ruleDir, 'doc-routes.json'), realDocRoutes, 'utf8')
-fs.writeFileSync(path.join(ruleDir, 'defects.md'), realDefects, 'utf8')
 
 let passed = 0
 async function test(name, fn) {
@@ -50,7 +48,7 @@ const ctx = {
     register(tool) { tools.set(tool.name, tool); return () => tools.delete(tool.name) },
     get(toolName) { return tools.get(toolName) },
   },
-  workingDirectory: { get() { return tempRoot } },
+  workingDirectory: { get() { return workspace } },
   agents: { turnBoundaryOf() { return { lastTurn: currentTurn } } },
   get(name) { return name === 'skills' ? skillsService : undefined },
   on(event, fn) {
@@ -75,7 +73,19 @@ const agent = {
   steer(message) { steered.push(message) },
 }
 const signal = new AbortController().signal
-const allDocs = ['README.md', 'docs/backend.md', 'docs/frontend.md', 'docs/release.md']
+const allDocs = [
+  'README.md',
+  'ACADEMIC.md',
+  'WRITING.md',
+  'LIBRARY.md',
+  'INVENTORY.md',
+  'TRANSLATION.md',
+  'TERMBANK.md',
+  'DELIVERY.md',
+  'DEFECTS.md',
+  'discipline-gate/docs/DETAIL.md',
+  'academic-gate/docs/DETAIL.md',
+]
 
 function simulateRead(filePath) {
   onToolResult({ name: 'read', agent, arguments: { file_path: filePath } }, { isError: false })
@@ -113,7 +123,7 @@ try {
     assert.match(text, /红线：R3 不重复造轮子（先查现成与复盘）；R1 子进程编码/)
     assert.match(text, /R8 多副本字节一致/)
     assert.match(text, /必填 why\/alternatives/)
-    assert.match(text, /先读：`README\.md`/)
+    assert.match(text, /先读：`README\.md`、`DELIVERY\.md`、`DEFECTS\.md`/)
     assert.match(text, /reviewedDocs/)
     assert.match(text, /完成后 discipline_postflight 登记验证$/)
     assert.equal(text.includes('插件自动注入'), false)
@@ -172,17 +182,13 @@ try {
     )
   })
 
-  await test('preflight blocks until required docs (base + subdomain routes) are actually read and listed', async () => {
+  await test('preflight blocks until required docs are actually read and listed in reviewedDocs', async () => {
     const basePayload = {
-      task: '部署后端接口并同步副本',
-      taskType: 'ops',
-      why: '发布后新后端接口 404，用户无法读取导出的数据',
-      alternatives: '先查现有配置和网关规则；只改路由配置最小修补，不重构服务',
-      existing: '已查缺陷记录 BUG-14/15/16/23，复用现有插件档，缺口只在文档校验',
-      value: '恢复后端接口可用，保证导出数据能正常读取',
-      scope: '只调整接口路由与部署配置，不改数据库和前端代码',
-      successCriteria: '接口返回 200 且测试用例通过',
-      stopCondition: '两小时内无法恢复就回滚到上一版本',
+      task: '修复编码乱码并同步两个站点副本',
+      taskType: 'fix',
+      why: 'GBK 控制台打印导致同步后副本乱码，用户打开看到乱码',
+      alternatives: '用官方编码环境变量修根因，不做额外脚本或重构',
+      existing: '已 grep 缺陷复盘 BUG-01/02/03，并查过官方消息构造实现，缺口只在守门逻辑本身',
       verify: '跑 test/core.test.mjs 并读回写入文件',
     }
     await assert.rejects(
@@ -192,7 +198,7 @@ try {
     simulateRead('README.md')
     await assert.rejects(
       () => preflight({ ...basePayload, reviewedDocs: ['README.md'] }, 10),
-      /docs\/backend\.md|docs\/release\.md/,
+      /尚未用 read 工具实际读过/,
     )
     for (const d of allDocs) simulateRead(d)
     await assert.rejects(
@@ -203,11 +209,11 @@ try {
 
   await test('preflight succeeds once required docs are read and declared', async () => {
     const receipt = await preflight({
-      task: '修复编码乱码并同步两个站点副本',
+      task: '修复编码乱码并同步两个副本',
       taskType: 'fix',
-      why: 'GBK 控制台打印导致同步后副本乱码，页面显示异常',
-      alternatives: '用官方编码环境变量修根因，不新增临时脚本或重构',
-      existing: '已 grep 缺陷复盘 BUG-14/15/16，并查过官方消息构造实现，缺口只在守门逻辑本身',
+      why: 'GBK 控制台打印导致同步后副本乱码，用户打开看到乱码',
+      alternatives: '用官方编码环境变量修根因，不做额外脚本或重构',
+      existing: '已 grep 缺陷复盘 BUG-01/02/03，并查过官方消息构造实现，缺口只在守门逻辑本身',
       verify: '跑 test/core.test.mjs 并读回写入文件',
       reviewedDocs: allDocs,
       turn: 10,
